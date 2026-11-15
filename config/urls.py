@@ -1,0 +1,34 @@
+from django.contrib import admin
+from django.urls import include, path
+from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
+
+from apps.core.views import contract_schema, health
+
+# Все методы из docs/openapi.yaml живут под /api/v1/
+api_v1 = [
+    path("", include("apps.accounts.urls")),       # /auth/*, /me, /me/email
+    path("", include("apps.bonus.urls")),          # /me/points
+    path("", include("apps.eco.urls")),            # /me/eco
+    path("", include("apps.points.urls")),         # /points, /points/{id}
+    path("", include("apps.warehouse.urls")),      # /points/{id}/intakes
+    path("", include("apps.listings.urls")),       # /listings, /listings/{id}
+    path("", include("apps.exchanges.urls")),      # /listings/{id}/reserve, /exchanges/{id}/confirm
+    path("", include("apps.chat.urls")),           # /chats, /chats/{id}/messages
+    path("", include("apps.moderation.urls")),     # /admin/listings, /admin/listings/{id}/decision
+]
+
+urlpatterns = [
+    path("health/", health, name="health"),
+    path("django-admin/", admin.site.urls),
+    path("api/v1/", include(api_v1)),
+    # Схема, сгенерированная из кода, — для сверки с docs/openapi.yaml
+    path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
+    path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger"),
+    # Контракт из docs/openapi.yaml — все 21 метод, даже ещё не реализованные
+    path("api/contract/openapi.yaml", contract_schema, name="contract-schema"),
+    path(
+        "api/contract/",
+        SpectacularSwaggerView.as_view(url_name="contract-schema"),
+        name="contract-swagger",
+    ),
+]

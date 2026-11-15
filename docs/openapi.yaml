@@ -1,0 +1,778 @@
+openapi: 3.0.3
+info: {title: Добрый Шкаф API, version: 1.0.0, description: 'Схема описывает серверную часть платформы «Добрый Шкаф»:
+    карту пунктов, обмен вещами между людьми, эко-баллы, чат и работу пунктов.
+
+
+    **Роли:** гость, участник, волонтёр и организатор (работают в своём пункте), администратор. У каждого метода
+    указано, кому он доступен.
+
+
+    **Вход.** Регистрация и вход по номеру телефона и паролю. После `/auth/login` передаём заголовок `Authorization: Bearer <token>`. Почту можно подключить позже в профиле (`PUT /me/email`) как дополнительную защиту.
+
+
+    **Списки** принимают `page` и `page_size`. **Ошибки** приходят в виде `{ "message": "..." }`.
+
+
+    **Чат.** Диалог — это пара «объявление — пользователь, который написал»: создаётся методом `POST /chats`, если такого диалога ещё нет. История читается через `GET /chats/{chatId}/messages`, отправка через `POST /chats/{chatId}/messages`. Новые сообщения приходят сразу по WebSocket `/ws/chat/?token=<token>` (OpenAPI не описывает WebSocket, поэтому контракт здесь): сервер присылает событие `message.new` с объектом `Message`. Если соединение оборвалось, сайт снова запрашивает `GET /chats/{chatId}/messages`.'}
+servers:
+- {url: 'http://localhost:8000/api/v1', description: Локальный сервер}
+tags:
+- {name: Авторизация}
+- {name: Профиль}
+- {name: Пункты на карте}
+- {name: Объявления}
+- {name: Обмены}
+- {name: Чат}
+- {name: Работа пункта}
+- {name: Администратор}
+security:
+- bearerAuth: []
+paths:
+  /auth/register:
+    post:
+      tags: [Авторизация]
+      summary: Регистрация
+      operationId: postAuthRegister
+      x-access: [гость]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Register'}
+      responses:
+        '201':
+          description: Аккаунт создан
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AuthResult'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+      security: []
+  /auth/login:
+    post:
+      tags: [Авторизация]
+      summary: Вход
+      operationId: postAuthLogin
+      x-access: [гость]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Login'}
+      responses:
+        '200':
+          description: Вход выполнен
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AuthResult'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+      security: []
+  /me:
+    get:
+      tags: [Профиль]
+      summary: Мой профиль
+      operationId: getMe
+      x-access: [участник]
+      responses:
+        '200':
+          description: Данные пользователя
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /me/email:
+    put:
+      tags: [Профиль]
+      summary: Подключить почту
+      operationId: putMeEmail
+      x-access: [участник]
+      description: Необязательно. Почта нужна как дополнительная защита. На неё придёт письмо со ссылкой, после перехода по ней почта считается подтверждённой.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EmailSet'}
+      responses:
+        '200':
+          description: Письмо отправлено
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /me/points:
+    get:
+      tags: [Профиль]
+      summary: Баланс и история эко-баллов
+      operationId: getMePoints
+      x-access: [участник]
+      responses:
+        '200':
+          description: Баланс и операции
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PointsInfo'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /me/eco:
+    get:
+      tags: [Профиль]
+      summary: Мой экотрекер
+      operationId: getMeEco
+      x-access: [участник]
+      responses:
+        '200':
+          description: Текстиль, CO₂, вода, уровень
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EcoStats'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /points:
+    get:
+      tags: [Пункты на карте]
+      summary: Список пунктов для карты и списка
+      operationId: getPoints
+      x-access: [гость, участник]
+      description: Один запрос для карты и списка. Если передать lat, lng и radius_km, вернутся пункты рядом.
+      parameters:
+      - name: category_id
+        in: query
+        description: Какую категорию принимает пункт
+        schema: {type: integer}
+      - name: exchange_format
+        in: query
+        description: Формат обмена
+        schema: {type: string}
+      - name: open_now
+        in: query
+        description: Только открытые сейчас
+        schema: {type: boolean}
+      - name: lat
+        in: query
+        description: Широта
+        schema: {type: number}
+      - name: lng
+        in: query
+        description: Долгота
+        schema: {type: number}
+      - name: radius_km
+        in: query
+        description: Радиус, км
+        schema: {type: number}
+      responses:
+        '200':
+          description: Найденные пункты
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Point'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+      security: []
+  /points/{pointId}:
+    get:
+      tags: [Пункты на карте]
+      summary: Карточка пункта
+      operationId: getPointsPointid
+      x-access: [гость, участник]
+      parameters:
+      - name: pointId
+        in: path
+        required: true
+        description: ID пункта
+        schema: {type: integer}
+      responses:
+        '200':
+          description: Пункт
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Point'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+      security: []
+  /listings:
+    get:
+      tags: [Объявления]
+      summary: Каталог объявлений
+      operationId: getListings
+      x-access: [гость, участник]
+      parameters:
+      - name: page
+        in: query
+        description: Номер страницы
+        schema: {type: integer, default: 1}
+      - name: page_size
+        in: query
+        description: Записей на странице
+        schema: {type: integer, default: 20}
+      - name: category_id
+        in: query
+        description: Категория
+        schema: {type: integer}
+      - name: deal_type
+        in: query
+        description: Бесплатно / за баллы / обмен
+        schema: {type: string}
+      - name: size
+        in: query
+        description: Размер
+        schema: {type: string}
+      responses:
+        '200':
+          description: Найденные объявления
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Listing'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+      security: []
+    post:
+      tags: [Объявления]
+      summary: Создать объявление
+      operationId: postListings
+      x-access: [участник]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ListingCreate'}
+      responses:
+        '201':
+          description: Объявление создано
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Listing'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /listings/{listingId}:
+    get:
+      tags: [Объявления]
+      summary: Карточка объявления
+      operationId: getListingsListingid
+      x-access: [гость, участник]
+      parameters:
+      - name: listingId
+        in: path
+        required: true
+        description: ID объявления
+        schema: {type: integer}
+      responses:
+        '200':
+          description: Объявление
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Listing'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+      security: []
+    patch:
+      tags: [Объявления]
+      summary: Изменить объявление
+      operationId: patchListingsListingid
+      x-access: [участник]
+      description: Только владелец. Чтобы отправить черновик на проверку, передайте status = pending.
+      parameters:
+      - name: listingId
+        in: path
+        required: true
+        description: ID объявления
+        schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ListingCreate'}
+      responses:
+        '200':
+          description: Объявление обновлено
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Listing'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /listings/{listingId}/reserve:
+    post:
+      tags: [Обмены]
+      summary: Забронировать вещь
+      operationId: postListingsListingidReserve
+      x-access: [участник]
+      description: Бронь и обмен — одно действие. Метод бронирует вещь (статус объявления reserved) и создаёт обмен со статусом reserved. Id обмена приходит в ответе и нужен для POST /exchanges/{exchangeId}/confirm. Обмена без брони не бывает.
+      parameters:
+      - name: listingId
+        in: path
+        required: true
+        description: ID объявления
+        schema: {type: integer}
+      responses:
+        '201':
+          description: Бронь создана
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Exchange'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /exchanges/{exchangeId}/confirm:
+    post:
+      tags: [Обмены]
+      summary: Подтвердить передачу вещи
+      operationId: postExchangesExchangeidConfirm
+      x-access: [участник]
+      description: 'Подтверждают обе стороны. Когда подтвердили оба, обмен завершается: считаются баллы и экологический
+        эффект.'
+      parameters:
+      - name: exchangeId
+        in: path
+        required: true
+        description: ID обмена
+        schema: {type: integer}
+      responses:
+        '200':
+          description: Подтверждение сохранено
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Exchange'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /chats:
+    get:
+      tags: [Чат]
+      summary: Мои диалоги
+      operationId: getChats
+      x-access: [участник]
+      responses:
+        '200':
+          description: Диалоги
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Chat'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+    post:
+      tags: [Чат]
+      summary: Начать диалог по объявлению
+      operationId: postChats
+      x-access: [участник]
+      description: Диалог определяется парой «объявление — пользователь, который пишет владельцу». Если такой диалог уже есть, возвращается он (200), иначе создаётся новый (201).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChatCreate'}
+      responses:
+        '200':
+          description: Диалог уже существовал
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Chat'}
+        '201':
+          description: Диалог создан
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Chat'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /chats/{chatId}/messages:
+    get:
+      tags: [Чат]
+      summary: Сообщения диалога
+      operationId: getChatsChatidMessages
+      x-access: [участник]
+      parameters:
+      - name: chatId
+        in: path
+        required: true
+        description: ID диалога
+        schema: {type: integer}
+      - name: page
+        in: query
+        description: Номер страницы
+        schema: {type: integer, default: 1}
+      - name: page_size
+        in: query
+        description: Записей на странице
+        schema: {type: integer, default: 20}
+      responses:
+        '200':
+          description: Сообщения
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Message'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+    post:
+      tags: [Чат]
+      summary: Отправить сообщение
+      operationId: postChatsChatidMessages
+      x-access: [участник]
+      parameters:
+      - name: chatId
+        in: path
+        required: true
+        description: ID диалога
+        schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MessageCreate'}
+      responses:
+        '201':
+          description: Сообщение отправлено
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Message'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /points/{pointId}/intakes:
+    post:
+      tags: [Работа пункта]
+      summary: Принять вещи и начислить баллы
+      operationId: postPointsPointidIntakes
+      x-access: [волонтёр, организатор]
+      description: Только для сотрудников этого пункта. Баллы считаются по весу и категории.
+      parameters:
+      - name: pointId
+        in: path
+        required: true
+        description: ID пункта
+        schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/IntakeCreate'}
+      responses:
+        '201':
+          description: Приём оформлен
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IntakeResult'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /admin/listings:
+    get:
+      tags: [Администратор]
+      summary: Объявления на проверке
+      operationId: getAdminListings
+      x-access: [администратор]
+      parameters:
+      - name: page
+        in: query
+        description: Номер страницы
+        schema: {type: integer, default: 1}
+      - name: page_size
+        in: query
+        description: Записей на странице
+        schema: {type: integer, default: 20}
+      - name: status
+        in: query
+        description: Статус объявлений
+        schema: {type: string, default: pending}
+      responses:
+        '200':
+          description: Объявления
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Listing'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /admin/listings/{listingId}/decision:
+    post:
+      tags: [Администратор]
+      summary: Одобрить, отклонить или заблокировать
+      operationId: postAdminListingsListingidDecision
+      x-access: [администратор]
+      parameters:
+      - name: listingId
+        in: path
+        required: true
+        description: ID объявления
+        schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ListingDecision'}
+      responses:
+        '200':
+          description: Решение принято
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Listing'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
+  schemas:
+    Error:
+      type: object
+      properties:
+        message: {type: string, example: Объявление не найдено}
+      required: [message]
+    EmailSet:
+      type: object
+      properties:
+        email: {type: string, format: email}
+      required: [email]
+    Register:
+      type: object
+      properties:
+        phone: {type: string, pattern: '^\+7\d{10}$', example: '+79001234567'}
+        password: {type: string, minLength: 8}
+        first_name: {type: string}
+        agree_personal_data: {type: boolean, description: Согласие на обработку персональных данных}
+      required: [phone, password, first_name, agree_personal_data]
+    Login:
+      type: object
+      properties:
+        phone: {type: string, example: '+79001234567'}
+        password: {type: string}
+      required: [phone, password]
+    AuthResult:
+      type: object
+      properties:
+        token: {type: string, description: Токен для заголовка Authorization}
+        user: {$ref: '#/components/schemas/User'}
+      required: [token, user]
+    User:
+      type: object
+      properties:
+        id: {type: integer}
+        phone: {type: string, example: '+79001234567'}
+        email: {type: string, format: email, nullable: true, description: Необязательная почта, подключается в профиле}
+        email_confirmed: {type: boolean, description: Почта подтверждена}
+        first_name: {type: string}
+        city: {type: string}
+        address: {type: string}
+        role:
+          type: string
+          enum: [user, volunteer, organizer, admin]
+        points_balance: {type: integer, description: Эко-баллы}
+      required: [id, phone, role]
+    Point:
+      type: object
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        address: {type: string}
+        latitude: {type: number}
+        longitude: {type: number}
+        work_hours: {type: string, example: 'Пн–Пт 10:00–19:00'}
+        is_open_now: {type: boolean}
+        has_ramp: {type: boolean, description: Есть пандус}
+        has_parking: {type: boolean, description: Есть парковка}
+        exchange_format:
+          type: string
+          enum: [free, points, barter, container, charity]
+        distance_km: {type: number}
+      required: [id, name, address, latitude, longitude]
+    Listing:
+      type: object
+      properties:
+        id: {type: integer}
+        title: {type: string, example: 'Зимняя куртка, 98 см'}
+        description: {type: string}
+        category_id: {type: integer}
+        size: {type: string}
+        condition:
+          type: string
+          enum: [new, good, used]
+        deal_type:
+          type: string
+          description: бесплатно / за баллы / обмен
+          enum: [free, points, barter]
+        price_points: {type: integer, nullable: true}
+        photos:
+          type: array
+          items: {type: string, format: uri}
+        status:
+          type: string
+          enum: [draft, pending, active, reserved, completed, rejected, blocked]
+        owner_id: {type: integer}
+      required: [id, title, deal_type, status]
+    ListingCreate:
+      type: object
+      properties:
+        title: {type: string}
+        description: {type: string}
+        category_id: {type: integer}
+        size: {type: string}
+        condition:
+          type: string
+          enum: [new, good, used]
+        deal_type:
+          type: string
+          enum: [free, points, barter]
+        price_points: {type: integer}
+        status:
+          type: string
+          description: draft — черновик, pending — отправить на проверку
+          enum: [draft, pending]
+      required: [title, deal_type]
+    Exchange:
+      type: object
+      properties:
+        id: {type: integer}
+        listing_id: {type: integer}
+        giver_id: {type: integer}
+        receiver_id: {type: integer}
+        status:
+          type: string
+          enum: [reserved, completed, cancelled]
+        confirmed_by_giver: {type: boolean}
+        confirmed_by_receiver: {type: boolean}
+      required: [id, listing_id, status]
+    ChatCreate:
+      type: object
+      properties:
+        listing_id: {type: integer, description: Объявление, по которому начинается диалог}
+      required: [listing_id]
+    Chat:
+      type: object
+      properties:
+        id: {type: integer}
+        listing_id: {type: integer}
+        partner_name: {type: string}
+        last_message: {type: string}
+      required: [id, listing_id]
+    Message:
+      type: object
+      properties:
+        id: {type: integer}
+        sender_id: {type: integer}
+        text: {type: string}
+        created_at: {type: string, format: date-time}
+      required: [id, sender_id, text]
+    MessageCreate:
+      type: object
+      properties:
+        text: {type: string}
+      required: [text]
+    PointsOperation:
+      type: object
+      properties:
+        amount: {type: integer, description: '«+» начислили, «−» списали', example: 40}
+        reason:
+          type: string
+          enum: [intake, issue, exchange]
+        created_at: {type: string, format: date-time}
+      required: [amount, reason]
+    PointsInfo:
+      type: object
+      properties:
+        balance: {type: integer}
+        history:
+          type: array
+          items: {$ref: '#/components/schemas/PointsOperation'}
+      required: [balance, history]
+    EcoStats:
+      type: object
+      properties:
+        textile_kg: {type: number, description: 'Спасено текстиля, кг'}
+        co2_kg: {type: number, description: 'Меньше выбросов CO₂, кг'}
+        water_l: {type: number, description: 'Сэкономлено воды, л'}
+        level: {type: integer, description: Уровень эко-хранителя}
+      required: [textile_kg, co2_kg, water_l, level]
+    IntakeCreate:
+      type: object
+      properties:
+        user_id: {type: integer, description: 'ID участника, который сдаёт вещи (он называет его волонтёру)'}
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              category_id: {type: integer}
+              weight_kg: {type: number}
+            required: [category_id, weight_kg]
+      required: [user_id, items]
+    IntakeResult:
+      type: object
+      properties:
+        id: {type: integer}
+        points_added: {type: integer, example: 40}
+      required: [id, points_added]
+    ListingDecision:
+      type: object
+      properties:
+        decision:
+          type: string
+          enum: [approve, reject, block]
+        reason: {type: string, description: Причина (для reject и block)}
+      required: [decision]
