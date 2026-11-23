@@ -160,6 +160,10 @@ REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"]
     + (["rest_framework.renderers.BrowsableAPIRenderer"] if DEBUG else []),
+    # В контракте вес, CO₂ и вода — number, а не строка
+    "COERCE_DECIMAL_TO_STRING": False,
+    # Ограничение частоты для регистрации и входа (защита от перебора паролей)
+    "DEFAULT_THROTTLE_RATES": {"auth": env("AUTH_THROTTLE_RATE", default="20/min")},
 }
 
 SPECTACULAR_SETTINGS = {
@@ -173,11 +177,15 @@ SPECTACULAR_SETTINGS = {
 # --- CORS -----------------------------------------------------------------
 
 CORS_ALLOWED_ORIGINS = env("CORS_ALLOWED_ORIGINS")
+# Чтобы сайт мог прочитать общее количество записей в списках
+CORS_EXPOSE_HEADERS = ["X-Total-Count"]
 
 # --- Почта ----------------------------------------------------------------
 
 EMAIL_BACKEND = env("EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend")
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="noreply@dobry-shkaf.local")
+# Сколько живёт ссылка подтверждения почты
+EMAIL_CONFIRM_MAX_AGE_SECONDS = 3 * 24 * 60 * 60
 
 # --- Бизнес-параметры -----------------------------------------------------
 
@@ -187,7 +195,7 @@ RESERVATION_TTL_HOURS = env("RESERVATION_TTL_HOURS")
 ECO_CO2_PER_KG = 5.0
 ECO_WATER_L_PER_KG = 1600
 ECO_MONEY_RUB_PER_KG = 500
-ECO_LEVEL_THRESHOLDS_KG = [0, 5, 20, 50]
+ECO_LEVEL_THRESHOLDS_KG = [0, 5, 20, 50]  # уровни 1–4: Новичок, Эко-помощник, Эко-хранитель, Эко-герой
 
 # --- Локаль и статика -----------------------------------------------------
 

@@ -1,4 +1,7 @@
-from django.urls import path  # noqa: F401
+from django.urls import path
 
-# Эндпоинты из docs/openapi.yaml: GET /me/eco
-urlpatterns = []
+from .views import MeEcoView
+
+urlpatterns = [
+    path("me/eco", MeEcoView.as_view(), name="me-eco"),
+]

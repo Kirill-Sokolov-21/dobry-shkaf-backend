@@ -1,1 +1,10 @@
-from django.contrib import admin  # noqa: F401
+from django.contrib import admin
+
+from .models import Notification
+
+
+@admin.register(Notification)
+class NotificationAdmin(admin.ModelAdmin):
+    list_display = ("id", "user", "kind", "text", "is_read", "created_at")
+    list_filter = ("kind", "is_read")
+    raw_id_fields = ("user",)

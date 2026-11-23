@@ -1,4 +1,7 @@
-from django.urls import path  # noqa: F401
+from django.urls import path
 
-# Эндпоинты из docs/openapi.yaml: GET /me/points
-urlpatterns = []
+from .views import MePointsView
+
+urlpatterns = [
+    path("me/points", MePointsView.as_view(), name="me-points"),
+]

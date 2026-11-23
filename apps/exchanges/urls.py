@@ -1,4 +1,8 @@
-from django.urls import path  # noqa: F401
+from django.urls import path
 
-# Эндпоинты из docs/openapi.yaml: POST /listings/{listingId}/reserve, POST /exchanges/{exchangeId}/confirm
-urlpatterns = []
+from . import views
+
+urlpatterns = [
+    path("listings/<int:listingId>/reserve", views.ReserveView.as_view(), name="listing-reserve"),
+    path("exchanges/<int:exchangeId>/confirm", views.ConfirmView.as_view(), name="exchange-confirm"),
+]

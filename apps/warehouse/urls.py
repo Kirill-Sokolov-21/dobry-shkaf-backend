@@ -1,4 +1,7 @@
-from django.urls import path  # noqa: F401
+from django.urls import path
 
-# Эндпоинты из docs/openapi.yaml: POST /points/{pointId}/intakes
-urlpatterns = []
+from .views import IntakeCreateView
+
+urlpatterns = [
+    path("points/<int:pointId>/intakes", IntakeCreateView.as_view(), name="point-intakes"),
+]

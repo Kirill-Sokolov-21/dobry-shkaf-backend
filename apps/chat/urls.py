@@ -1,4 +1,8 @@
-from django.urls import path  # noqa: F401
+from django.urls import path
 
-# Эндпоинты из docs/openapi.yaml: GET/POST /chats, GET/POST /chats/{chatId}/messages
-urlpatterns = []
+from . import views
+
+urlpatterns = [
+    path("chats", views.ChatListCreateView.as_view(), name="chats"),
+    path("chats/<int:chatId>/messages", views.ChatMessagesView.as_view(), name="chat-messages"),
+]

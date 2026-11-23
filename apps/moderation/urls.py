@@ -1,4 +1,12 @@
-from django.urls import path  # noqa: F401
+from django.urls import path
 
-# Эндпоинты из docs/openapi.yaml: GET /admin/listings, POST /admin/listings/{listingId}/decision
-urlpatterns = []
+from . import views
+
+urlpatterns = [
+    path("admin/listings", views.AdminListingListView.as_view(), name="admin-listings"),
+    path(
+        "admin/listings/<int:listingId>/decision",
+        views.ListingDecisionView.as_view(),
+        name="admin-listing-decision",
+    ),
+]

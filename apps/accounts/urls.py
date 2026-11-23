@@ -1,4 +1,11 @@
-from django.urls import path  # noqa: F401
+from django.urls import path
 
-# Эндпоинты из docs/openapi.yaml: POST /auth/register, POST /auth/login, GET /me, PUT /me/email
-urlpatterns = []
+from . import views
+
+urlpatterns = [
+    path("auth/register", views.RegisterView.as_view(), name="auth-register"),
+    path("auth/login", views.LoginView.as_view(), name="auth-login"),
+    path("auth/email/confirm", views.EmailConfirmView.as_view(), name="email-confirm"),
+    path("me", views.MeView.as_view(), name="me"),
+    path("me/email", views.MeEmailView.as_view(), name="me-email"),
+]

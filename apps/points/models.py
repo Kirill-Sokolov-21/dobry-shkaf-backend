@@ -1,3 +1,76 @@
-from django.db import models  # noqa: F401
+from django.contrib.gis.db import models as gis_models
+from django.db import models
 
-# Модели появятся на шаге «Модели и миграции по схеме».
+
+class Point(models.Model):
+    """Пункт приёма и обмена вещей. Координаты хранятся в PostGIS (geography, WGS 84)."""
+
+    class ExchangeFormat(models.TextChoices):
+        FREE = "free", "бесплатно"
+        POINTS = "points", "за баллы"
+        BARTER = "barter", "обмен"
+        CONTAINER = "container", "контейнер"
+        CHARITY = "charity", "благотворительность"
+
+    name = models.CharField("название", max_length=200)
+    address = models.CharField("адрес", max_length=300)
+    location = gis_models.PointField("координаты", geography=True, srid=4326)
+    work_hours = models.CharField("часы работы (текстом)", max_length=200, blank=True)
+    has_ramp = models.BooleanField("есть пандус", default=False)
+    has_parking = models.BooleanField("есть парковка", default=False)
+    exchange_format = models.CharField(
+        "формат обмена", max_length=10, choices=ExchangeFormat.choices, default=ExchangeFormat.FREE
+    )
+    accepted_categories = models.ManyToManyField(
+        "listings.Category", blank=True, related_name="points", verbose_name="принимаемые категории"
+    )
+    is_active = models.BooleanField("показывать на карте", default=True)
+    created_at = models.DateTimeField("создан", auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+        verbose_name = "пункт"
+        verbose_name_plural = "пункты"
+        # Права в пределах пункта (django-guardian), выдаются через roles.PointMembership
+        permissions = [
+            ("accept_intake", "Принимать вещи в пункте"),
+            ("manage_team", "Управлять командой пункта"),
+        ]
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def latitude(self):
+        return self.location.y
+
+    @property
+    def longitude(self):
+        return self.location.x
+
+
+class PointSchedule(models.Model):
+    """Интервал работы пункта в день недели. Интервалов в день может быть несколько
+    (например, перерыв на обед). Если closes < opens — пункт работает через полночь."""
+
+    class Weekday(models.IntegerChoices):
+        MON = 0, "Пн"
+        TUE = 1, "Вт"
+        WED = 2, "Ср"
+        THU = 3, "Чт"
+        FRI = 4, "Пт"
+        SAT = 5, "Сб"
+        SUN = 6, "Вс"
+
+    point = models.ForeignKey(Point, on_delete=models.CASCADE, related_name="schedule")
+    weekday = models.PositiveSmallIntegerField("день недели", choices=Weekday.choices)
+    opens = models.TimeField("открывается")
+    closes = models.TimeField("закрывается")
+
+    class Meta:
+        ordering = ["weekday", "opens"]
+        verbose_name = "часы работы"
+        verbose_name_plural = "часы работы"
+
+    def __str__(self):
+        return f"{self.get_weekday_display()} {self.opens:%H:%M}–{self.closes:%H:%M}"

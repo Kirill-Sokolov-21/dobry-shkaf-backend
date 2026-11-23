@@ -1,3 +1,7 @@
 -r requirements.txt
 pytest>=8
 pytest-django>=4.8
+pytest-asyncio>=0.23
+# Проверка ответов API по docs/openapi.yaml
+jsonschema>=4.20
+PyYAML>=6

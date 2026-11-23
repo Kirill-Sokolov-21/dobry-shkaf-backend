@@ -1,0 +1,70 @@
+from django.contrib.auth import password_validation
+from django.core.exceptions import ValidationError as DjangoValidationError
+from drf_spectacular.utils import extend_schema_field
+from rest_framework import serializers
+
+from apps.bonus.services import get_balance
+from apps.roles.services import user_role
+
+from .models import User, phone_validator
+
+ROLE_CHOICES = ["user", "volunteer", "organizer", "admin"]
+
+
+class UserSerializer(serializers.ModelSerializer):
+    role = serializers.SerializerMethodField()
+    points_balance = serializers.SerializerMethodField()
+
+    class Meta:
+        model = User
+        fields = ["id", "phone", "email", "email_confirmed", "first_name", "city", "address", "role", "points_balance"]
+        read_only_fields = fields
+
+    @extend_schema_field(serializers.ChoiceField(choices=ROLE_CHOICES))
+    def get_role(self, user):
+        return user_role(user)
+
+    @extend_schema_field(serializers.IntegerField())
+    def get_points_balance(self, user):
+        return get_balance(user)
+
+
+class RegisterSerializer(serializers.Serializer):
+    phone = serializers.CharField(max_length=12, validators=[phone_validator])
+    password = serializers.CharField(min_length=8, max_length=128, write_only=True, trim_whitespace=False)
+    first_name = serializers.CharField(max_length=150)
+    agree_personal_data = serializers.BooleanField(help_text="Согласие на обработку персональных данных")
+
+    def validate_agree_personal_data(self, value):
+        if not value:
+            raise serializers.ValidationError("Без согласия на обработку персональных данных регистрация невозможна")
+        return value
+
+    def validate(self, attrs):
+        candidate = User(phone=attrs["phone"], first_name=attrs["first_name"])
+        try:
+            password_validation.validate_password(attrs["password"], user=candidate)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"password": list(exc.messages)}) from exc
+        return attrs
+
+
+class LoginSerializer(serializers.Serializer):
+    phone = serializers.CharField()
+    password = serializers.CharField(trim_whitespace=False)
+
+
+class AuthResultSerializer(serializers.Serializer):
+    token = serializers.CharField(help_text="Токен для заголовка Authorization")
+    user = UserSerializer()
+
+
+class EmailSetSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+    def validate_email(self, value):
+        return value.strip().lower()
+
+
+class InfoMessageSerializer(serializers.Serializer):
+    message = serializers.CharField()
