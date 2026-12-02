@@ -24,8 +24,8 @@ def generated():
     return SchemaGenerator().get_schema(request=None, public=True)
 
 
-def test_contract_has_27_methods():
-    assert len(_operations(contract()["paths"])) == 27
+def test_contract_has_39_methods():
+    assert len(_operations(contract()["paths"])) == 39
 
 
 def test_every_contract_method_is_implemented(generated):

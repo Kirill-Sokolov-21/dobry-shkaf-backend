@@ -5,16 +5,18 @@
 демо-пользователей одинаковый, поэтому на публичном сервере после показа
 смените пароли или удалите этих пользователей.
 """
-from datetime import time
+from datetime import datetime, time, timedelta
 
 from django.contrib.auth import get_user_model
 from django.contrib.gis.geos import Point as GeoPoint
 from django.core.management.base import BaseCommand
 from django.db import transaction
+from django.utils import timezone
 
 from apps.listings.models import Category, Listing
 from apps.points.models import Point, PointSchedule
 from apps.roles.models import PointMembership
+from apps.shifts.models import Shift, ShiftSignup
 
 DEMO_PASSWORD = "dobry-shkaf-demo"
 
@@ -119,6 +121,26 @@ class Command(BaseCommand):
         PointMembership.objects.get_or_create(
             user=users["+79000000003"], point=points[0], defaults={"role": PointMembership.Role.VOLUNTEER}
         )
+
+        # Смены в «Добром пункте» на неделю вперёд: утро и вечер по будням
+        today = timezone.localdate()
+        tz = timezone.get_current_timezone()
+        if not Shift.objects.filter(point=points[0], starts_at__date__gte=today).exists():
+            for offset in range(1, 8):
+                day = today + timedelta(days=offset)
+                if day.weekday() >= 5:
+                    continue
+                for start, end in ((time(10), time(14)), (time(14), time(18))):
+                    shift = Shift.objects.create(
+                        point=points[0],
+                        starts_at=datetime.combine(day, start, tz),
+                        ends_at=datetime.combine(day, end, tz),
+                        capacity=2,
+                        note="Приём и сортировка вещей",
+                        created_by=users["+79000000002"],
+                    )
+                    if start == time(10):
+                        ShiftSignup.objects.create(shift=shift, user=users["+79000000003"])
 
         for owner, title, description, slug, sub, size, condition, city, deal, price in LISTINGS:
             Listing.objects.get_or_create(

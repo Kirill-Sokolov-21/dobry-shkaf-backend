@@ -49,7 +49,7 @@ class IntakeCreateView(APIView):
         point = Point.objects.filter(pk=pointId, is_active=True).first()
         if point is None:
             raise NotFound("Пункт не найден")
-        if not request.user.has_perm("points.accept_intake", point):
+        if not (request.user.is_staff or request.user.has_perm("points.accept_intake", point)):
             raise PermissionDenied("Принимать вещи могут только волонтёры и организаторы этого пункта")
 
         serializer = IntakeCreateSerializer(data=request.data)

@@ -2,8 +2,9 @@
 
 * «Хочу забрать» (start) создаёт обмен; объявление остаётся в каталоге, и другие
   участники тоже могут откликнуться;
-* обмен завершается, только когда передачу подтвердили обе стороны;
-* при завершении — перевод баллов (если вещь за баллы), экоэффект обеим сторонам,
+* если вещь за баллы, при отклике проверяется, что баллов хватает;
+* обмен завершается, только когда передачу подтвердили обе стороны; тогда баллы
+  списываются у получателя и начисляются отдающему, экоэффект — обеим сторонам,
   объявление закрывается, остальные открытые обмены по нему отменяются;
 * любая сторона может отменить незавершённый обмен.
 """
@@ -59,13 +60,15 @@ def start(listing_id: int, user) -> tuple[Exchange, bool]:
         existing = Exchange.objects.filter(listing=listing, receiver=user, status=Exchange.Status.IN_PROGRESS).first()
         if existing is not None:
             return existing, False
-        if listing.deal_type == Listing.DealType.POINTS and get_balance(user) < listing.price_points:
+
+        price = listing.price_points if listing.deal_type == Listing.DealType.POINTS else None
+        if price and get_balance(user) < price:
             raise Conflict(NOT_ENOUGH_POINTS)
 
         try:
             with transaction.atomic():
                 exchange = Exchange.objects.create(
-                    listing=listing, giver_id=listing.owner_id, receiver=user, price_points=listing.price_points
+                    listing=listing, giver_id=listing.owner_id, receiver=user, price_points=price
                 )
         except IntegrityError:  # параллельный запрос того же участника уже создал обмен
             return Exchange.objects.get(listing=listing, receiver=user, status=Exchange.Status.IN_PROGRESS), False

@@ -11,14 +11,38 @@ from .models import User, phone_validator
 ROLE_CHOICES = ["user", "volunteer", "organizer", "admin"]
 
 
+class MembershipSerializer(serializers.Serializer):
+    point_id = serializers.IntegerField()
+    point_name = serializers.CharField(source="point.name")
+    role = serializers.ChoiceField(choices=["volunteer", "organizer"])
+
+
 class UserSerializer(serializers.ModelSerializer):
     role = serializers.SerializerMethodField()
     points_balance = serializers.SerializerMethodField()
+    memberships = serializers.SerializerMethodField()
 
     class Meta:
         model = User
-        fields = ["id", "phone", "email", "email_confirmed", "first_name", "city", "address", "role", "points_balance"]
+        fields = [
+            "id",
+            "phone",
+            "email",
+            "email_confirmed",
+            "first_name",
+            "city",
+            "address",
+            "role",
+            "points_balance",
+            "memberships",
+        ]
         read_only_fields = fields
+
+    @extend_schema_field(MembershipSerializer(many=True))
+    def get_memberships(self, user):
+        """Пункты, где пользователь волонтёр или организатор."""
+        memberships = user.memberships.select_related("point").filter(point__is_active=True).order_by("point_id")
+        return MembershipSerializer(memberships, many=True).data
 
     @extend_schema_field(serializers.ChoiceField(choices=ROLE_CHOICES))
     def get_role(self, user):
@@ -64,6 +88,13 @@ class EmailSetSerializer(serializers.Serializer):
 
     def validate_email(self, value):
         return value.strip().lower()
+
+
+class PublicUserSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ["id", "first_name"]
+        read_only_fields = fields
 
 
 class InfoMessageSerializer(serializers.Serializer):

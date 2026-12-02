@@ -181,6 +181,11 @@ SPECTACULAR_SETTINGS = {
     "SCHEMA_PATH_PREFIX": r"/api/v1",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
+    # Поле role есть и у пользователя (user/volunteer/organizer/admin), и у члена команды пункта
+    "ENUM_NAME_OVERRIDES": {
+        "UserRoleEnum": ["user", "volunteer", "organizer", "admin"],
+        "TeamRoleEnum": "apps.roles.models.PointMembership.Role",
+    },
 }
 
 # --- CORS -----------------------------------------------------------------

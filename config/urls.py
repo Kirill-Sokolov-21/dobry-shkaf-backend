@@ -13,6 +13,8 @@ api_v1 = [
     path("", include("apps.eco.urls")),            # /me/eco
     path("", include("apps.points.urls")),         # /points, /points/{id}
     path("", include("apps.warehouse.urls")),      # /points/{id}/intakes
+    path("", include("apps.roles.urls")),          # /points/{id}/team, /points/{id}/team/{userId}
+    path("", include("apps.shifts.urls")),         # /points/{id}/shifts, /shifts/{id}/*, /me/shifts
     path("", include("apps.listings.urls")),       # /categories, /uploads, /listings, /listings/{id}
     path("", include("apps.exchanges.urls")),      # /listings/{id}/exchanges, /me/exchanges, /exchanges/{id}/*
     path("", include("apps.chat.urls")),           # /chats, /chats/{id}/messages
@@ -32,7 +34,7 @@ urlpatterns = [
     # Схема, сгенерированная из кода, — для сверки с docs/openapi.yaml
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger"),
-    # Контракт из docs/openapi.yaml — все 21 метод, даже ещё не реализованные
+    # Контракт из docs/openapi.yaml как есть
     path("api/contract/openapi.yaml", contract_schema, name="contract-schema"),
     path(
         "api/contract/",

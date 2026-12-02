@@ -673,6 +673,310 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
+  /users/{userId}:
+    get:
+      tags: [Работа пункта]
+      summary: Найти участника по ID
+      operationId: getUsersUserid
+      x-access: [волонтёр, организатор, администратор]
+      description: Участник называет волонтёру свой ID из профиля, волонтёр видит его имя. Отдаются только ID и имя.
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        description: ID участника
+        schema: {type: integer}
+      responses:
+        '200':
+          description: Участник
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PublicUser'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /points/{pointId}/team:
+    get:
+      tags: [Работа пункта]
+      summary: Команда пункта
+      operationId: getPointsPointidTeam
+      x-access: [организатор, администратор]
+      parameters:
+      - name: pointId
+        in: path
+        required: true
+        description: ID пункта
+        schema: {type: integer}
+      responses:
+        '200':
+          description: Волонтёры и организаторы пункта
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/TeamMember'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+    post:
+      tags: [Работа пункта]
+      summary: Добавить в команду или сменить роль
+      operationId: postPointsPointidTeam
+      x-access: [организатор, администратор]
+      description: Организатор пункта добавляет волонтёров, администратор — волонтёров и организаторов. Права на приём вещей в пункте выдаются автоматически.
+      parameters:
+      - name: pointId
+        in: path
+        required: true
+        description: ID пункта
+        schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TeamMemberCreate'}
+      responses:
+        '200':
+          description: Роль изменена
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TeamMember'}
+        '201':
+          description: Участник добавлен в команду
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TeamMember'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /points/{pointId}/team/{userId}:
+    delete:
+      tags: [Работа пункта]
+      summary: Убрать из команды
+      operationId: deletePointsPointidTeamUserid
+      x-access: [организатор, администратор]
+      parameters:
+      - name: pointId
+        in: path
+        required: true
+        description: ID пункта
+        schema: {type: integer}
+      - name: userId
+        in: path
+        required: true
+        description: ID участника
+        schema: {type: integer}
+      responses:
+        '204':
+          description: Убран из команды
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /points/{pointId}/shifts:
+    get:
+      tags: [Работа пункта]
+      summary: График смен пункта
+      operationId: getPointsPointidShifts
+      x-access: [волонтёр, организатор, администратор]
+      description: По умолчанию — с сегодняшнего дня на две недели вперёд.
+      parameters:
+      - name: pointId
+        in: path
+        required: true
+        description: ID пункта
+        schema: {type: integer}
+      - name: date_from
+        in: query
+        description: С какой даты (ГГГГ-ММ-ДД)
+        schema: {type: string, format: date}
+      - name: date_to
+        in: query
+        description: По какую дату включительно (ГГГГ-ММ-ДД)
+        schema: {type: string, format: date}
+      responses:
+        '200':
+          description: Смены
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Shift'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+    post:
+      tags: [Работа пункта]
+      summary: Создать смену
+      operationId: postPointsPointidShifts
+      x-access: [организатор, администратор]
+      parameters:
+      - name: pointId
+        in: path
+        required: true
+        description: ID пункта
+        schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ShiftCreate'}
+      responses:
+        '201':
+          description: Смена создана
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Shift'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /shifts/{shiftId}:
+    delete:
+      tags: [Работа пункта]
+      summary: Удалить смену
+      operationId: deleteShiftsShiftid
+      x-access: [организатор, администратор]
+      parameters:
+      - name: shiftId
+        in: path
+        required: true
+        description: ID смены
+        schema: {type: integer}
+      responses:
+        '204':
+          description: Смена удалена
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /shifts/{shiftId}/signup:
+    post:
+      tags: [Работа пункта]
+      summary: Записаться на смену
+      operationId: postShiftsShiftidSignup
+      x-access: [волонтёр, организатор]
+      description: Если мест нет или смена закончилась — 409. Повторная запись возвращает смену (200).
+      parameters:
+      - name: shiftId
+        in: path
+        required: true
+        description: ID смены
+        schema: {type: integer}
+      responses:
+        '200':
+          description: Уже записан
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Shift'}
+        '201':
+          description: Записан
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Shift'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+    delete:
+      tags: [Работа пункта]
+      summary: Отписаться от смены
+      operationId: deleteShiftsShiftidSignup
+      x-access: [волонтёр, организатор]
+      description: Только до начала смены.
+      parameters:
+      - name: shiftId
+        in: path
+        required: true
+        description: ID смены
+        schema: {type: integer}
+      responses:
+        '204':
+          description: Запись отменена
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /shifts/{shiftId}/check-in:
+    post:
+      tags: [Работа пункта]
+      summary: Отметить приход на смену
+      operationId: postShiftsShiftidCheckIn
+      x-access: [волонтёр, организатор]
+      description: Можно за 30 минут до начала и до конца смены.
+      parameters:
+      - name: shiftId
+        in: path
+        required: true
+        description: ID смены
+        schema: {type: integer}
+      responses:
+        '200':
+          description: Приход отмечен
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Shift'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /shifts/{shiftId}/check-out:
+    post:
+      tags: [Работа пункта]
+      summary: Отметить уход со смены
+      operationId: postShiftsShiftidCheckOut
+      x-access: [волонтёр, организатор]
+      parameters:
+      - name: shiftId
+        in: path
+        required: true
+        description: ID смены
+        schema: {type: integer}
+      responses:
+        '200':
+          description: Уход отмечен
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Shift'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /me/shifts:
+    get:
+      tags: [Работа пункта]
+      summary: Мои смены
+      operationId: getMeShifts
+      x-access: [волонтёр, организатор]
+      description: Смены, на которые я записан и которые ещё не закончились.
+      responses:
+        '200':
+          description: Смены
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Shift'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
   /admin/listings:
     get:
       tags: [Администратор]
@@ -781,7 +1085,74 @@ components:
           type: string
           enum: [user, volunteer, organizer, admin]
         points_balance: {type: integer, description: Эко-баллы}
+        memberships:
+          type: array
+          description: Пункты, где пользователь волонтёр или организатор
+          items: {$ref: '#/components/schemas/Membership'}
       required: [id, phone, role]
+    Membership:
+      type: object
+      properties:
+        point_id: {type: integer}
+        point_name: {type: string}
+        role:
+          type: string
+          enum: [volunteer, organizer]
+      required: [point_id, point_name, role]
+    PublicUser:
+      type: object
+      properties:
+        id: {type: integer}
+        first_name: {type: string}
+      required: [id, first_name]
+    TeamMember:
+      type: object
+      properties:
+        user_id: {type: integer}
+        first_name: {type: string}
+        role:
+          type: string
+          enum: [volunteer, organizer]
+      required: [user_id, first_name, role]
+    TeamMemberCreate:
+      type: object
+      properties:
+        user_id: {type: integer, description: ID участника из его профиля}
+        role:
+          type: string
+          enum: [volunteer, organizer]
+      required: [user_id, role]
+    ShiftVolunteer:
+      type: object
+      properties:
+        user_id: {type: integer}
+        first_name: {type: string}
+        checked_in_at: {type: string, format: date-time, nullable: true}
+        checked_out_at: {type: string, format: date-time, nullable: true}
+      required: [user_id, first_name]
+    Shift:
+      type: object
+      properties:
+        id: {type: integer}
+        point_id: {type: integer}
+        point_name: {type: string}
+        starts_at: {type: string, format: date-time}
+        ends_at: {type: string, format: date-time}
+        capacity: {type: integer, description: Сколько человек нужно на смену}
+        note: {type: string}
+        volunteers:
+          type: array
+          items: {$ref: '#/components/schemas/ShiftVolunteer'}
+        signed_up: {type: boolean, description: Я записан на эту смену}
+      required: [id, point_id, starts_at, ends_at, capacity, volunteers, signed_up]
+    ShiftCreate:
+      type: object
+      properties:
+        starts_at: {type: string, format: date-time}
+        ends_at: {type: string, format: date-time}
+        capacity: {type: integer, minimum: 1, maximum: 50}
+        note: {type: string}
+      required: [starts_at, ends_at]
     Point:
       type: object
       properties:

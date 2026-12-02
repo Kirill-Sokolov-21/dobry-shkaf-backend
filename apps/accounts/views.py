@@ -5,7 +5,7 @@ from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.authtoken.models import Token
-from rest_framework.exceptions import AuthenticationFailed, ValidationError
+from rest_framework.exceptions import AuthenticationFailed, NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -21,6 +21,7 @@ from .serializers import (
     EmailSetSerializer,
     LoginSerializer,
     InfoMessageSerializer,
+    PublicUserSerializer,
     RegisterSerializer,
     UserSerializer,
 )
@@ -130,6 +131,27 @@ class MeEmailView(APIView):
             raise Conflict("Эта почта уже подключена к другому аккаунту") from exc
         emails.send_confirmation(request, user)
         return Response(UserSerializer(user).data)
+
+
+class UserLookupView(APIView):
+    """Волонтёр вводит ID участника и видит его имя (сценарий приёма вещей)."""
+
+    @extend_schema(
+        operation_id="getUsersUserid",
+        tags=["Работа пункта"],
+        summary="Найти участника по ID",
+        description="Доступно команде любого пункта и администратору. Отдаёт только ID и имя.",
+        responses=with_errors({200: PublicUserSerializer}, 401, 403, 404),
+    )
+    def get(self, request, userId):
+        from apps.roles.models import PointMembership
+
+        if not (request.user.is_staff or PointMembership.objects.filter(user=request.user).exists()):
+            raise PermissionDenied("Искать участников могут только сотрудники пунктов")
+        user = User.objects.filter(pk=userId, is_active=True).first()
+        if user is None:
+            raise NotFound("Участник с таким ID не найден")
+        return Response(PublicUserSerializer(user).data)
 
 
 class EmailConfirmView(APIView):

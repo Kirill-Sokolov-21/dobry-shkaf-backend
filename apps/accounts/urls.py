@@ -8,4 +8,5 @@ urlpatterns = [
     path("auth/email/confirm", views.EmailConfirmView.as_view(), name="email-confirm"),
     path("me", views.MeView.as_view(), name="me"),
     path("me/email", views.MeEmailView.as_view(), name="me-email"),
+    path("users/<int:userId>", views.UserLookupView.as_view(), name="user-lookup"),
 ]
