@@ -217,7 +217,8 @@ ECO_LEVEL_THRESHOLDS_KG = [0, 5, 20, 50]  # уровни 1–4: Новичок, 
 # --- Локаль и статика -----------------------------------------------------
 
 LANGUAGE_CODE = "ru"
-TIME_ZONE = "Europe/Moscow"
+# Пункты в Екатеринбурге: по этому времени считаются «открыто сейчас» и смены
+TIME_ZONE = env("TIME_ZONE", default="Asia/Yekaterinburg")
 USE_I18N = True
 USE_TZ = True
 
