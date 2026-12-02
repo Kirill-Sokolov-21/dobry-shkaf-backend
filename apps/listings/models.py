@@ -4,31 +4,56 @@ from django.db.models import Q
 
 
 class Category(models.Model):
-    """Категория вещей.
+    """Категория вещей. Категории верхнего уровня имеют slug и могут содержать подкатегории.
 
     typical_weight_kg — типовой вес вещи для расчёта экоэффекта при обмене
-    (таблица 2 в docs/Algoritm_ekoeffekta.docx). points_per_kg — сколько баллов
-    получает участник за 1 кг вещей этой категории при сдаче в пункт.
+    (docs/Algoritm_ekoeffekta.docx). Пусто — экоэффект для категории не считается
+    (обувь, игрушки, книги, мебель: для них нет коэффициентов). У подкатегории без
+    своего веса берётся вес родителя. points_per_kg — баллы за 1 кг при сдаче в пункт.
     """
 
-    name = models.CharField("название", max_length=100, unique=True)
+    parent = models.ForeignKey(
+        "self",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="subcategories",
+        verbose_name="родительская категория",
+    )
+    slug = models.SlugField("код", max_length=50, unique=True, null=True, blank=True)
+    name = models.CharField("название", max_length=100)
+    position = models.PositiveSmallIntegerField("порядок", default=0)
     typical_weight_kg = models.DecimalField(
         "типовой вес, кг", max_digits=6, decimal_places=3, null=True, blank=True
     )
     points_per_kg = models.PositiveIntegerField("баллов за 1 кг при приёме", default=10)
 
     class Meta:
-        ordering = ["id"]
+        ordering = ["position", "id"]
         verbose_name = "категория"
         verbose_name_plural = "категории"
+        constraints = [
+            models.UniqueConstraint(fields=["parent", "name"], name="category_name_unique_in_parent"),
+            # slug обязателен у категорий верхнего уровня
+            models.CheckConstraint(
+                condition=Q(parent__isnull=False) | Q(slug__isnull=False), name="top_category_has_slug"
+            ),
+        ]
 
     def __str__(self):
-        return self.name
+        return f"{self.parent.name} / {self.name}" if self.parent_id else self.name
+
+    @property
+    def effective_weight_kg(self):
+        if self.typical_weight_kg is not None:
+            return self.typical_weight_kg
+        return self.parent.typical_weight_kg if self.parent_id else None
 
 
 class Listing(models.Model):
     class Condition(models.TextChoices):
-        NEW = "new", "новое"
+        NEW_WITH_TAG = "new-with-tag", "новое с биркой"
+        EXCELLENT = "excellent", "отличное"
         GOOD = "good", "хорошее"
         USED = "used", "б/у"
 
@@ -41,16 +66,16 @@ class Listing(models.Model):
         DRAFT = "draft", "черновик"
         PENDING = "pending", "на проверке"
         ACTIVE = "active", "активно"
-        RESERVED = "reserved", "зарезервировано"
         COMPLETED = "completed", "завершено"
         REJECTED = "rejected", "отклонено"
         BLOCKED = "blocked", "заблокировано"
-        ARCHIVED = "archived", "в архиве"
+        ARCHIVED = "archived", "удалено владельцем"
 
     # Эти объявления видны всем; остальные — только владельцу и администратору
-    PUBLIC_STATUSES = (Status.ACTIVE, Status.RESERVED, Status.COMPLETED)
+    PUBLIC_STATUSES = (Status.ACTIVE, Status.COMPLETED)
     # В этих статусах владелец больше не может менять объявление
-    LOCKED_STATUSES = (Status.RESERVED, Status.COMPLETED, Status.BLOCKED, Status.ARCHIVED)
+    LOCKED_STATUSES = (Status.COMPLETED, Status.BLOCKED, Status.ARCHIVED)
+    MAX_PHOTOS = 5
 
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="listings", verbose_name="владелец"
@@ -58,10 +83,26 @@ class Listing(models.Model):
     title = models.CharField("название", max_length=200)
     description = models.TextField("описание", blank=True)
     category = models.ForeignKey(
-        Category, on_delete=models.PROTECT, null=True, blank=True, related_name="listings", verbose_name="категория"
+        Category,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="listings",
+        limit_choices_to={"parent__isnull": True},
+        verbose_name="категория",
+    )
+    subcategory = models.ForeignKey(
+        Category,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="sub_listings",
+        limit_choices_to={"parent__isnull": False},
+        verbose_name="подкатегория",
     )
     size = models.CharField("размер", max_length=50, blank=True)
-    condition = models.CharField("состояние", max_length=10, choices=Condition.choices, blank=True)
+    condition = models.CharField("состояние", max_length=12, choices=Condition.choices, blank=True)
+    city = models.CharField("город", max_length=100, blank=True)
     deal_type = models.CharField("тип сделки", max_length=10, choices=DealType.choices)
     price_points = models.PositiveIntegerField("цена в баллах", null=True, blank=True)
     status = models.CharField(
@@ -87,6 +128,14 @@ class Listing(models.Model):
 
     def __str__(self):
         return self.title
+
+    @property
+    def eco_weight_kg(self):
+        """Типовой вес вещи для экоэффекта: по подкатегории, иначе по категории."""
+        for category in (self.subcategory, self.category):
+            if category is not None and category.effective_weight_kg is not None:
+                return category.effective_weight_kg
+        return None
 
 
 class ListingPhoto(models.Model):

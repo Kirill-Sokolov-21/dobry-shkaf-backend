@@ -1,5 +1,7 @@
+from django.conf import settings
 from django.contrib import admin
-from django.urls import include, path
+from django.urls import include, path, re_path
+from django.views.static import serve
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 from apps.core.views import contract_schema, health
@@ -11,14 +13,20 @@ api_v1 = [
     path("", include("apps.eco.urls")),            # /me/eco
     path("", include("apps.points.urls")),         # /points, /points/{id}
     path("", include("apps.warehouse.urls")),      # /points/{id}/intakes
-    path("", include("apps.listings.urls")),       # /listings, /listings/{id}
-    path("", include("apps.exchanges.urls")),      # /listings/{id}/reserve, /exchanges/{id}/confirm
+    path("", include("apps.listings.urls")),       # /categories, /uploads, /listings, /listings/{id}
+    path("", include("apps.exchanges.urls")),      # /listings/{id}/exchanges, /me/exchanges, /exchanges/{id}/*
     path("", include("apps.chat.urls")),           # /chats, /chats/{id}/messages
     path("", include("apps.moderation.urls")),     # /admin/listings, /admin/listings/{id}/decision
 ]
 
 urlpatterns = [
     path("health/", health, name="health"),
+    # Загруженные фото объявлений (на хостинге можно выключить SERVE_MEDIA и отдавать через nginx)
+    *(
+        [re_path(r"^media/(?P<path>.*)$", serve, {"document_root": settings.MEDIA_ROOT})]
+        if settings.SERVE_MEDIA
+        else []
+    ),
     path("django-admin/", admin.site.urls),
     path("api/v1/", include(api_v1)),
     # Схема, сгенерированная из кода, — для сверки с docs/openapi.yaml

@@ -13,7 +13,7 @@ class ExchangeAdmin(admin.ModelAdmin):
         "status",
         "confirmed_by_giver",
         "confirmed_by_receiver",
-        "reserved_until",
+        "created_at",
     )
     list_filter = ("status",)
     raw_id_fields = ("listing", "giver", "receiver")

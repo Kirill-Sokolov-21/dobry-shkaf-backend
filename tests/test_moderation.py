@@ -73,9 +73,9 @@ def test_approve_only_pending(admin_user, anna, make_listing):
     assert_contract(response, DECISION, "post")
 
 
-def test_block_active_listing_with_reservation(admin_user, anna, boris, make_listing):
+def test_block_listing_cancels_open_exchanges(admin_user, anna, boris, make_listing):
     listing = make_listing(anna)
-    exchange_id = client_for(boris).post(f"/api/v1/listings/{listing.pk}/reserve").json()["id"]
+    exchange_id = client_for(boris).post(f"/api/v1/listings/{listing.pk}/exchanges").json()["id"]
 
     response = decide(admin_user, listing, {"decision": "block", "reason": "Спам"})
     assert response.json()["status"] == "blocked"

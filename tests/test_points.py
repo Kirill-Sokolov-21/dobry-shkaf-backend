@@ -17,7 +17,7 @@ MSK = ZoneInfo("Europe/Moscow")
 @pytest.fixture
 def three_points(make_point):
     near = make_point("Рядом", 37.6200, 55.7560)  # ~0,2 км от центра
-    middle = make_point("Средне", 37.6500, 55.7700, exchange_format=Point.ExchangeFormat.POINTS)  # ~2,6 км
+    middle = make_point("Средне", 37.6500, 55.7700, exchange_formats=["free", "points"])  # ~2,6 км
     far = make_point("Далеко", 37.9000, 55.9000)  # ~23 км
     return near, middle, far
 
@@ -50,7 +50,7 @@ def test_points_filter_exchange_format(guest, three_points):
 
 def test_points_filter_category(guest, three_points):
     near, middle, _ = three_points
-    jeans = Category.objects.get(name="Джинсы, брюки")
+    jeans = Category.objects.get(slug="adult-clothes")
     middle.accepted_categories.add(jeans)
     body = guest.get("/api/v1/points", {"category_id": jeans.pk}).json()
     assert [p["id"] for p in body] == [middle.pk]

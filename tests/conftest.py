@@ -65,17 +65,26 @@ def admin_user(make_user):
     return make_user("Админ", is_staff=True)
 
 
-@pytest.fixture
-def kids_outerwear(db):
-    """Категория из стартовой миграции: типовой вес 0,6 кг."""
-    return Category.objects.get(name="Детская верхняя одежда")
+def category(slug):
+    return Category.objects.get(slug=slug, parent__isnull=True)
+
+
+def subcategory(slug, name):
+    return Category.objects.get(parent__slug=slug, name=name)
 
 
 @pytest.fixture
-def make_listing(kids_outerwear):
+def kids_clothes(db):
+    """Категория «Детская одежда» из миграции: типовой вес 0,3 кг."""
+    return category("children-clothes")
+
+
+@pytest.fixture
+def make_listing(kids_clothes):
     def factory(owner, **extra):
         extra.setdefault("title", "Детская куртка, 98 см")
-        extra.setdefault("category", kids_outerwear)
+        extra.setdefault("category", kids_clothes)
+        extra.setdefault("city", "Екатеринбург")
         extra.setdefault("deal_type", Listing.DealType.FREE)
         extra.setdefault("status", Listing.Status.ACTIVE)
         return Listing.objects.create(owner=owner, **extra)

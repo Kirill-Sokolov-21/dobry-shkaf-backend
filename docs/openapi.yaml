@@ -10,7 +10,13 @@ info: {title: Добрый Шкаф API, version: 1.0.0, description: 'Схем�
     **Вход.** Регистрация и вход по номеру телефона и паролю. После `/auth/login` передаём заголовок `Authorization: Bearer <token>`. Почту можно подключить позже в профиле (`PUT /me/email`) как дополнительную защиту.
 
 
-    **Списки** принимают `page` и `page_size`. **Ошибки** приходят в виде `{ "message": "..." }`.
+    **Списки** принимают `page` и `page_size` (до 100), общее количество — в заголовке `X-Total-Count`. **Ошибки** приходят в виде `{ "message": "..." }`.
+
+
+    **Обмен без брони.** `POST /listings/{listingId}/exchanges` («Хочу забрать») создаёт обмен, но объявление остаётся в каталоге: откликнуться могут несколько участников. Обмен завершается, когда передачу подтвердили обе стороны (`POST /exchanges/{exchangeId}/confirm`); тогда объявление закрывается, а остальные открытые обмены по нему отменяются.
+
+
+    **Фото.** Сначала файлы загружаются через `POST /uploads`, затем полученные ссылки передаются в поле `photos` объявления.
 
 
     **Чат.** Диалог — это пара «объявление — пользователь, который написал»: создаётся методом `POST /chats`, если такого диалога ещё нет. История читается через `GET /chats/{chatId}/messages`, отправка через `POST /chats/{chatId}/messages`. Новые сообщения приходят сразу по WebSocket `/ws/chat/?token=<token>` (OpenAPI не описывает WebSocket, поэтому контракт здесь): сервер присылает событие `message.new` с объектом `Message`. Если соединение оборвалось, сайт снова запрашивает `GET /chats/{chatId}/messages`.'}
@@ -162,7 +168,7 @@ paths:
         schema: {type: integer}
       - name: exchange_format
         in: query
-        description: Формат обмена
+        description: Формат обмена (пункт поддерживает его среди прочих)
         schema: {type: string}
       - name: open_now
         in: query
@@ -218,6 +224,84 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
       security: []
+  /categories:
+    get:
+      tags: [Объявления]
+      summary: Категории и подкатегории
+      operationId: getCategories
+      x-access: [гость, участник]
+      responses:
+        '200':
+          description: Категории верхнего уровня с подкатегориями
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Category'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+      security: []
+  /uploads:
+    post:
+      tags: [Объявления]
+      summary: Загрузить фото объявления
+      operationId: postUploads
+      x-access: [участник]
+      description: До 5 файлов JPEG, PNG или WebP, до 5 МБ каждый. Ссылки из ответа передаются в поле photos объявления.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                files:
+                  type: array
+                  items: {type: string, format: binary}
+              required: [files]
+      responses:
+        '201':
+          description: Фото сохранены
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UploadResult'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /me/listings:
+    get:
+      tags: [Объявления]
+      summary: Мои объявления
+      operationId: getMeListings
+      x-access: [участник]
+      description: Все мои объявления в любом статусе, кроме удалённых.
+      parameters:
+      - name: page
+        in: query
+        description: Номер страницы
+        schema: {type: integer, default: 1}
+      - name: page_size
+        in: query
+        description: Записей на странице
+        schema: {type: integer, default: 20}
+      responses:
+        '200':
+          description: Объявления
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Listing'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
   /listings:
     get:
       tags: [Объявления]
@@ -244,6 +328,10 @@ paths:
       - name: size
         in: query
         description: Размер
+        schema: {type: string}
+      - name: city
+        in: query
+        description: Город (часть названия)
         schema: {type: string}
       responses:
         '200':
@@ -332,13 +420,12 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
-  /listings/{listingId}/reserve:
-    post:
-      tags: [Обмены]
-      summary: Забронировать вещь
-      operationId: postListingsListingidReserve
+    delete:
+      tags: [Объявления]
+      summary: Удалить объявление
+      operationId: deleteListingsListingid
       x-access: [участник]
-      description: Бронь и обмен — одно действие. Метод бронирует вещь (статус объявления reserved) и создаёт обмен со статусом reserved. Id обмена приходит в ответе и нужен для POST /exchanges/{exchangeId}/confirm. Обмена без брони не бывает.
+      description: Только владелец. Объявление скрывается отовсюду, открытые обмены по нему отменяются. Отданную вещь удалить нельзя (409).
       parameters:
       - name: listingId
         in: path
@@ -346,8 +433,78 @@ paths:
         description: ID объявления
         schema: {type: integer}
       responses:
+        '204':
+          description: Объявление удалено
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /listings/{listingId}/exchanges:
+    post:
+      tags: [Обмены]
+      summary: Хочу забрать вещь
+      operationId: postListingsListingidExchanges
+      x-access: [участник]
+      description: Создаёт обмен со статусом in_progress. Брони нет — объявление остаётся в каталоге. Если у участника уже есть открытый обмен по этому объявлению, возвращается он (200). Для вещи за баллы нужен достаточный баланс (иначе 409).
+      parameters:
+      - name: listingId
+        in: path
+        required: true
+        description: ID объявления
+        schema: {type: integer}
+      responses:
+        '200':
+          description: Обмен уже был открыт
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Exchange'}
         '201':
-          description: Бронь создана
+          description: Обмен создан
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Exchange'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /me/exchanges:
+    get:
+      tags: [Обмены]
+      summary: Мои обмены
+      operationId: getMeExchanges
+      x-access: [участник]
+      description: Обмены, где я отдаю или получаю вещь. Сначала новые.
+      responses:
+        '200':
+          description: Обмены
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Exchange'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /exchanges/{exchangeId}/cancel:
+    post:
+      tags: [Обмены]
+      summary: Отменить обмен
+      operationId: postExchangesExchangeidCancel
+      x-access: [участник]
+      description: Любая сторона может отменить незавершённый обмен.
+      parameters:
+      - name: exchangeId
+        in: path
+        required: true
+        description: ID обмена
+        schema: {type: integer}
+      responses:
+        '200':
+          description: Обмен отменён
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Exchange'}
@@ -630,29 +787,65 @@ components:
       properties:
         id: {type: integer}
         name: {type: string}
+        city: {type: string}
         address: {type: string}
+        description: {type: string}
+        phone: {type: string}
         latitude: {type: number}
         longitude: {type: number}
         work_hours: {type: string, example: 'Пн–Пт 10:00–19:00'}
         is_open_now: {type: boolean}
         has_ramp: {type: boolean, description: Есть пандус}
         has_parking: {type: boolean, description: Есть парковка}
-        exchange_format:
-          type: string
-          enum: [free, points, barter, container, charity]
+        exchange_formats:
+          type: array
+          items:
+            type: string
+            enum: [free, points, barter, container, charity]
+        categories:
+          type: array
+          description: Коды (slug) принимаемых категорий
+          items: {type: string}
         distance_km: {type: number}
       required: [id, name, address, latitude, longitude]
+    Subcategory:
+      type: object
+      properties:
+        id: {type: integer}
+        name: {type: string}
+      required: [id, name]
+    Category:
+      type: object
+      properties:
+        id: {type: integer}
+        slug: {type: string, example: children-clothes}
+        name: {type: string, example: Детская одежда}
+        subcategories:
+          type: array
+          items: {$ref: '#/components/schemas/Subcategory'}
+      required: [id, slug, name, subcategories]
+    UploadResult:
+      type: object
+      properties:
+        urls:
+          type: array
+          items: {type: string, format: uri}
+      required: [urls]
     Listing:
       type: object
       properties:
         id: {type: integer}
         title: {type: string, example: 'Зимняя куртка, 98 см'}
         description: {type: string}
-        category_id: {type: integer}
+        category_id: {type: integer, nullable: true}
+        category: {type: string, nullable: true, description: Код (slug) категории}
+        subcategory_id: {type: integer, nullable: true}
+        subcategory: {type: string, nullable: true, description: Название подкатегории}
         size: {type: string}
         condition:
           type: string
-          enum: [new, good, used]
+          enum: [new-with-tag, excellent, good, used]
+        city: {type: string}
         deal_type:
           type: string
           description: бесплатно / за баллы / обмен
@@ -663,23 +856,33 @@ components:
           items: {type: string, format: uri}
         status:
           type: string
-          enum: [draft, pending, active, reserved, completed, rejected, blocked]
+          enum: [draft, pending, active, completed, rejected, blocked, archived]
         owner_id: {type: integer}
-      required: [id, title, deal_type, status]
+        owner_name: {type: string}
+        created_at: {type: string, format: date-time}
+        rejection_reason: {type: string, description: Причина отказа или блокировки (только если есть)}
+      required: [id, title, deal_type, status, owner_id, created_at]
     ListingCreate:
       type: object
       properties:
         title: {type: string}
         description: {type: string}
-        category_id: {type: integer}
+        category_id: {type: integer, nullable: true}
+        subcategory_id: {type: integer, nullable: true, description: Подкатегория выбранной категории}
         size: {type: string}
         condition:
           type: string
-          enum: [new, good, used]
+          enum: [new-with-tag, excellent, good, used]
+        city: {type: string}
         deal_type:
           type: string
           enum: [free, points, barter]
-        price_points: {type: integer}
+        price_points: {type: integer, nullable: true}
+        photos:
+          type: array
+          maxItems: 5
+          description: Ссылки из ответа POST /uploads
+          items: {type: string, format: uri}
         status:
           type: string
           description: draft — черновик, pending — отправить на проверку
@@ -690,13 +893,18 @@ components:
       properties:
         id: {type: integer}
         listing_id: {type: integer}
+        listing_title: {type: string}
         giver_id: {type: integer}
+        giver_name: {type: string}
         receiver_id: {type: integer}
+        receiver_name: {type: string}
         status:
           type: string
-          enum: [reserved, completed, cancelled]
+          enum: [in_progress, completed, cancelled]
         confirmed_by_giver: {type: boolean}
         confirmed_by_receiver: {type: boolean}
+        price_points: {type: integer, nullable: true}
+        created_at: {type: string, format: date-time}
       required: [id, listing_id, status]
     ChatCreate:
       type: object

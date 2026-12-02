@@ -53,6 +53,7 @@ class AdminListingListView(GenericAPIView):
         query.is_valid(raise_exception=True)
         listings = (
             Listing.objects.filter(status=query.validated_data["status"])
+            .select_related("owner", "category", "subcategory")
             .prefetch_related("photos")
             .order_by("created_at", "id")
         )

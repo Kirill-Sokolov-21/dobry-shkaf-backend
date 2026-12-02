@@ -63,8 +63,12 @@ class IntakeCreateView(APIView):
             raise ValidationError({"user_id": ["Нельзя оформить приём вещей на себя"]})
 
         accepted = set(point.accepted_categories.values_list("pk", flat=True))
-        if accepted:  # пустой список — пункт принимает всё
-            rejected = [item["category"].name for item in data["items"] if item["category"].pk not in accepted]
+        if accepted:  # пустой список — пункт принимает всё; подкатегория проверяется по родителю
+            rejected = [
+                item["category"].name
+                for item in data["items"]
+                if (item["category"].parent_id or item["category"].pk) not in accepted
+            ]
             if rejected:
                 raise ValidationError({"items": [f"Пункт не принимает: {', '.join(sorted(set(rejected)))}"]})
 

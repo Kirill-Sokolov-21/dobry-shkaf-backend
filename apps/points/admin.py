@@ -19,9 +19,9 @@ class PointMembershipInline(admin.TabularInline):
 
 @admin.register(Point)
 class PointAdmin(GISModelAdmin):
-    list_display = ("id", "name", "address", "exchange_format", "has_ramp", "has_parking", "is_active")
-    list_filter = ("exchange_format", "is_active", "has_ramp", "has_parking")
-    search_fields = ("name", "address")
+    list_display = ("id", "name", "city", "address", "exchange_formats", "has_ramp", "has_parking", "is_active")
+    list_filter = ("city", "is_active", "has_ramp", "has_parking")
+    search_fields = ("name", "city", "address")
     filter_horizontal = ("accepted_categories",)
     inlines = [PointScheduleInline, PointMembershipInline]
     gis_widget_kwargs = {"attrs": {"default_lon": 37.6173, "default_lat": 55.7558, "default_zoom": 10}}

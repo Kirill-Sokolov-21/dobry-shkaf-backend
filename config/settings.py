@@ -12,7 +12,6 @@ env = environ.Env(
     DJANGO_DEBUG=(bool, False),
     DJANGO_ALLOWED_HOSTS=(list, ["localhost", "127.0.0.1"]),
     CORS_ALLOWED_ORIGINS=(list, []),
-    RESERVATION_TTL_HOURS=(int, 72),
 )
 environ.Env.read_env(BASE_DIR / ".env", overwrite=False)
 
@@ -189,7 +188,10 @@ EMAIL_CONFIRM_MAX_AGE_SECONDS = 3 * 24 * 60 * 60
 
 # --- Бизнес-параметры -----------------------------------------------------
 
-RESERVATION_TTL_HOURS = env("RESERVATION_TTL_HOURS")
+# Фото объявлений: до 5 штук, до 5 МБ каждое, JPEG/PNG/WebP
+UPLOAD_MAX_FILES = 5
+UPLOAD_MAX_FILE_SIZE = 5 * 1024 * 1024
+DATA_UPLOAD_MAX_MEMORY_SIZE = UPLOAD_MAX_FILES * UPLOAD_MAX_FILE_SIZE + 1024 * 1024
 
 # Экоэффект (docs/Algoritm_ekoeffekta.docx): коэффициенты на 1 кг текстиля
 ECO_CO2_PER_KG = 5.0
@@ -206,5 +208,7 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
-MEDIA_URL = "media/"
-MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_URL = "/media/"
+MEDIA_ROOT = Path(env("MEDIA_ROOT", default=str(BASE_DIR / "media")))
+# Отдавать загруженные фото самим Django (проще для небольшого хостинга без отдельного nginx)
+SERVE_MEDIA = env.bool("SERVE_MEDIA", default=True)

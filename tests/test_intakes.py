@@ -30,12 +30,12 @@ def volunteer(make_user, point, make_member):
 
 @pytest.fixture
 def jacket():
-    return Category.objects.get(name="Куртка, пальто")
+    return Category.objects.get(parent__slug="adult-clothes", name="Верхняя одежда")
 
 
 @pytest.fixture
 def jeans():
-    return Category.objects.get(name="Джинсы, брюки")
+    return Category.objects.get(parent__slug="adult-clothes", name="Штаны, брюки")
 
 
 def intake(user, point, payload):
@@ -178,7 +178,7 @@ def test_validation(volunteer, point, anna, jacket, payload):
 
 
 def test_point_accepts_only_its_categories(volunteer, point, anna, jacket, jeans):
-    point.accepted_categories.set([jeans])
+    point.accepted_categories.set([Category.objects.get(slug="shoes")])
     response = intake(volunteer, point, {"user_id": anna.pk, "items": [{"category_id": jacket.pk, "weight_kg": 1}]})
     assert response.status_code == 400
-    assert "Куртка, пальто" in response.json()["message"]
+    assert "Верхняя одежда" in response.json()["message"]

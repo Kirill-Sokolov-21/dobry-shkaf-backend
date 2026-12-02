@@ -4,14 +4,15 @@ from django.db.models import Q
 
 
 class Exchange(models.Model):
-    """Обмен = бронь. Создаётся только через POST /listings/{id}/reserve.
+    """Обмен по объявлению. Брони нет: объявление остаётся в каталоге, пока обмен не завершён.
 
-    Завершается, когда передачу подтвердили обе стороны. Если до reserved_until
-    никто не завершил обмен, бронь снимается (exchanges.services.expire_reservations).
+    Создаётся через POST /listings/{id}/exchanges («Хочу забрать»). Завершается,
+    когда передачу подтвердили обе стороны; тогда объявление закрывается, а
+    остальные открытые обмены по нему отменяются.
     """
 
     class Status(models.TextChoices):
-        RESERVED = "reserved", "забронировано"
+        IN_PROGRESS = "in_progress", "в процессе"
         COMPLETED = "completed", "завершён"
         CANCELLED = "cancelled", "отменён"
 
@@ -27,11 +28,10 @@ class Exchange(models.Model):
         related_name="received_exchanges",
         verbose_name="получает",
     )
-    status = models.CharField("статус", max_length=10, choices=Status.choices, default=Status.RESERVED)
+    status = models.CharField("статус", max_length=11, choices=Status.choices, default=Status.IN_PROGRESS)
     confirmed_by_giver = models.BooleanField("подтвердил отдающий", default=False)
     confirmed_by_receiver = models.BooleanField("подтвердил получающий", default=False)
-    price_points = models.PositiveIntegerField("цена в баллах на момент брони", null=True, blank=True)
-    reserved_until = models.DateTimeField("бронь до")
+    price_points = models.PositiveIntegerField("цена в баллах на момент обмена", null=True, blank=True)
     completed_at = models.DateTimeField("завершён", null=True, blank=True)
     cancelled_at = models.DateTimeField("отменён", null=True, blank=True)
     created_at = models.DateTimeField("создан", auto_now_add=True)
@@ -41,12 +41,13 @@ class Exchange(models.Model):
         verbose_name = "обмен"
         verbose_name_plural = "обмены"
         constraints = [
-            # Одна вещь — не больше одной действующей брони
+            # У одного получателя — не больше одного открытого обмена по объявлению
             models.UniqueConstraint(
-                fields=["listing"], condition=Q(status="reserved"), name="one_open_exchange_per_listing"
+                fields=["listing", "receiver"],
+                condition=Q(status="in_progress"),
+                name="one_open_exchange_per_listing_receiver",
             ),
         ]
-        indexes = [models.Index(fields=["status", "reserved_until"])]
 
     def __str__(self):
         return f"Обмен #{self.pk} ({self.get_status_display()})"

@@ -1,4 +1,5 @@
 from django.contrib.gis.db import models as gis_models
+from django.contrib.postgres.fields import ArrayField
 from django.db import models
 
 
@@ -13,16 +14,26 @@ class Point(models.Model):
         CHARITY = "charity", "благотворительность"
 
     name = models.CharField("название", max_length=200)
+    city = models.CharField("город", max_length=100, blank=True)
     address = models.CharField("адрес", max_length=300)
+    description = models.TextField("описание", blank=True)
+    phone = models.CharField("телефон", max_length=30, blank=True)
     location = gis_models.PointField("координаты", geography=True, srid=4326)
     work_hours = models.CharField("часы работы (текстом)", max_length=200, blank=True)
     has_ramp = models.BooleanField("есть пандус", default=False)
     has_parking = models.BooleanField("есть парковка", default=False)
-    exchange_format = models.CharField(
-        "формат обмена", max_length=10, choices=ExchangeFormat.choices, default=ExchangeFormat.FREE
+    exchange_formats = ArrayField(
+        models.CharField(max_length=10, choices=ExchangeFormat.choices),
+        verbose_name="форматы обмена",
+        default=list,
+        blank=True,
     )
     accepted_categories = models.ManyToManyField(
-        "listings.Category", blank=True, related_name="points", verbose_name="принимаемые категории"
+        "listings.Category",
+        blank=True,
+        related_name="points",
+        limit_choices_to={"parent__isnull": True},
+        verbose_name="принимаемые категории",
     )
     is_active = models.BooleanField("показывать на карте", default=True)
     created_at = models.DateTimeField("создан", auto_now_add=True)

@@ -1,14 +1,12 @@
-"""Бронь и обмен.
+"""Обмен вещью без брони.
 
-Правила (docs/BACKEND_BRIEF.md, docs/Polzovatelskiy_scenariy.docx):
-* бронь и обмен — одно действие: reserve() бронирует вещь и создаёт обмен;
+* «Хочу забрать» (start) создаёт обмен; объявление остаётся в каталоге, и другие
+  участники тоже могут откликнуться;
 * обмен завершается, только когда передачу подтвердили обе стороны;
-* при завершении — перевод баллов (если вещь за баллы) и экоэффект обеим сторонам;
-* бронь живёт RESERVATION_TTL_HOURS, потом снимается и вещь снова доступна.
+* при завершении — перевод баллов (если вещь за баллы), экоэффект обеим сторонам,
+  объявление закрывается, остальные открытые обмены по нему отменяются;
+* любая сторона может отменить незавершённый обмен.
 """
-from datetime import timedelta
-
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -25,86 +23,70 @@ from apps.notifications.services import notify
 
 from .models import Exchange
 
-ALREADY_RESERVED = "Вещь уже зарезервирована"
+NOT_ENOUGH_POINTS = "Недостаточно баллов, чтобы забрать эту вещь"
 
 
 def _cancel(exchange: Exchange, now) -> None:
     exchange.status = Exchange.Status.CANCELLED
     exchange.cancelled_at = now
     exchange.save(update_fields=["status", "cancelled_at"])
-    Listing.objects.filter(pk=exchange.listing_id, status=Listing.Status.RESERVED).update(
-        status=Listing.Status.ACTIVE, updated_at=now
-    )
 
 
-def expire_reservations(now=None, *, listing_id=None, exchange_id=None) -> int:
-    """Снимает просроченные брони. Возвращает, сколько броней снято.
-
-    Вызывается лениво перед бронированием и подтверждением, а также по
-    расписанию командой `python manage.py expire_reservations`.
-    """
-    now = now or timezone.now()
-    stale = Exchange.objects.filter(status=Exchange.Status.RESERVED, reserved_until__lte=now)
-    if listing_id is not None:
-        stale = stale.filter(listing_id=listing_id)
-    if exchange_id is not None:
-        stale = stale.filter(pk=exchange_id)
-
-    expired = 0
-    for pk in stale.values_list("pk", flat=True):
-        with transaction.atomic():
-            exchange = Exchange.objects.select_for_update().get(pk=pk)
-            if exchange.status == Exchange.Status.RESERVED and exchange.reserved_until <= now:
-                _cancel(exchange, now)
-                expired += 1
-    return expired
-
-
-def cancel_open_exchanges(listing: Listing) -> None:
-    """Отменяет действующую бронь вещи (например, если объявление заблокировали)."""
+def cancel_open_exchanges(listing: Listing, *, except_id=None) -> None:
+    """Отменяет все открытые обмены по объявлению (вещь отдана, удалена или заблокирована)."""
     now = timezone.now()
-    for exchange in Exchange.objects.select_for_update().filter(listing=listing, status=Exchange.Status.RESERVED):
+    open_exchanges = Exchange.objects.select_for_update().filter(listing=listing, status=Exchange.Status.IN_PROGRESS)
+    if except_id is not None:
+        open_exchanges = open_exchanges.exclude(pk=except_id)
+    for exchange in open_exchanges:
         _cancel(exchange, now)
 
 
-def reserve(listing_id: int, user) -> Exchange:
-    expire_reservations(listing_id=listing_id)
+def start(listing_id: int, user) -> tuple[Exchange, bool]:
+    """«Хочу забрать». Возвращает (обмен, создан ли новый).
+
+    Повторный запрос того же участника возвращает уже открытый обмен.
+    """
     with transaction.atomic():
-        listing = (
-            Listing.objects.select_for_update()
-            .filter(pk=listing_id, status__in=Listing.PUBLIC_STATUSES)
-            .first()
-        )
+        listing = Listing.objects.select_for_update().filter(pk=listing_id, status__in=Listing.PUBLIC_STATUSES).first()
         if listing is None:
             raise NotFound("Объявление не найдено")
         if listing.owner_id == user.pk:
-            raise PermissionDenied("Нельзя забронировать своё объявление")
-        if listing.status == Listing.Status.RESERVED:
-            raise Conflict(ALREADY_RESERVED)
+            raise PermissionDenied("Нельзя забрать свою вещь")
         if listing.status != Listing.Status.ACTIVE:
             raise Conflict("Вещь уже отдана")
+
+        existing = Exchange.objects.filter(listing=listing, receiver=user, status=Exchange.Status.IN_PROGRESS).first()
+        if existing is not None:
+            return existing, False
         if listing.deal_type == Listing.DealType.POINTS and get_balance(user) < listing.price_points:
-            raise Conflict("Недостаточно баллов, чтобы забронировать вещь")
+            raise Conflict(NOT_ENOUGH_POINTS)
 
         try:
             with transaction.atomic():
                 exchange = Exchange.objects.create(
-                    listing=listing,
-                    giver_id=listing.owner_id,
-                    receiver=user,
-                    price_points=listing.price_points,
-                    reserved_until=timezone.now() + timedelta(hours=settings.RESERVATION_TTL_HOURS),
+                    listing=listing, giver_id=listing.owner_id, receiver=user, price_points=listing.price_points
                 )
-        except IntegrityError as exc:  # бронь уже создана параллельным запросом
-            raise Conflict(ALREADY_RESERVED) from exc
-        listing.status = Listing.Status.RESERVED
-        listing.save(update_fields=["status", "updated_at"])
-    return exchange
+        except IntegrityError:  # параллельный запрос того же участника уже создал обмен
+            return Exchange.objects.get(listing=listing, receiver=user, status=Exchange.Status.IN_PROGRESS), False
+        notify(
+            listing.owner,
+            Notification.Kind.EXCHANGE,
+            f"{user.first_name} хочет забрать «{listing.title}»",
+        )
+    return exchange, True
 
 
 def _complete(exchange: Exchange) -> None:
     now = timezone.now()
     event_key = f"exchange:{exchange.pk}"
+    listing = (
+        Listing.objects.select_for_update(of=("self",))
+        .select_related("category", "subcategory__parent")
+        .get(pk=exchange.listing_id)
+    )
+    if listing.status != Listing.Status.ACTIVE:
+        raise Conflict("Вещь уже отдана по другому обмену")
 
     if exchange.price_points:
         # Блокируем обоих участников в одном порядке, чтобы не было взаимной блокировки
@@ -121,38 +103,38 @@ def _complete(exchange: Exchange) -> None:
 
     exchange.status = Exchange.Status.COMPLETED
     exchange.completed_at = now
-    Listing.objects.filter(pk=exchange.listing_id).update(status=Listing.Status.COMPLETED, updated_at=now)
+    listing.status = Listing.Status.COMPLETED
+    listing.save(update_fields=["status", "updated_at"])
+    cancel_open_exchanges(listing, except_id=exchange.pk)
 
-    category = exchange.listing.category
-    if category is not None and category.typical_weight_kg:
-        record_event(
-            event_key,
-            EcoEvent.Kind.EXCHANGE,
-            [EcoItem(category.typical_weight_kg)],
-            [exchange.giver, exchange.receiver],
-        )
+    weight = listing.eco_weight_kg
+    if weight:
+        record_event(event_key, EcoEvent.Kind.EXCHANGE, [EcoItem(weight)], [exchange.giver, exchange.receiver])
 
-    text = f"Обмен по объявлению «{exchange.listing.title}» завершён"
+    text = f"Обмен по объявлению «{listing.title}» завершён"
     notify(exchange.giver, Notification.Kind.EXCHANGE, text)
     notify(exchange.receiver, Notification.Kind.EXCHANGE, text)
 
 
-def confirm(exchange_id: int, user) -> Exchange:
-    expire_reservations(exchange_id=exchange_id)
-    with transaction.atomic():
-        exchange = (
-            Exchange.objects.select_for_update(of=("self",))
-            .select_related("listing__category", "giver", "receiver")
-            .filter(pk=exchange_id)
-            .first()
-        )
-        if exchange is None or user.pk not in (exchange.giver_id, exchange.receiver_id):
-            raise NotFound("Обмен не найден")
-        if exchange.status == Exchange.Status.COMPLETED:
-            raise Conflict("Обмен уже завершён")
-        if exchange.status == Exchange.Status.CANCELLED:
-            raise Conflict("Бронь отменена или истекла")
+def _get_own_open(exchange_id: int, user) -> Exchange:
+    exchange = (
+        Exchange.objects.select_for_update(of=("self",))
+        .select_related("listing", "giver", "receiver")
+        .filter(pk=exchange_id)
+        .first()
+    )
+    if exchange is None or user.pk not in (exchange.giver_id, exchange.receiver_id):
+        raise NotFound("Обмен не найден")
+    if exchange.status == Exchange.Status.COMPLETED:
+        raise Conflict("Обмен уже завершён")
+    if exchange.status == Exchange.Status.CANCELLED:
+        raise Conflict("Обмен отменён")
+    return exchange
 
+
+def confirm(exchange_id: int, user) -> Exchange:
+    with transaction.atomic():
+        exchange = _get_own_open(exchange_id, user)
         if user.pk == exchange.giver_id:
             exchange.confirmed_by_giver = True
         else:
@@ -160,4 +142,13 @@ def confirm(exchange_id: int, user) -> Exchange:
         if exchange.confirmed_by_giver and exchange.confirmed_by_receiver:
             _complete(exchange)
         exchange.save()
+    return exchange
+
+
+def cancel(exchange_id: int, user) -> Exchange:
+    with transaction.atomic():
+        exchange = _get_own_open(exchange_id, user)
+        _cancel(exchange, timezone.now())
+        partner = exchange.receiver if user.pk == exchange.giver_id else exchange.giver
+        notify(partner, Notification.Kind.EXCHANGE, f"Обмен по объявлению «{exchange.listing.title}» отменён")
     return exchange

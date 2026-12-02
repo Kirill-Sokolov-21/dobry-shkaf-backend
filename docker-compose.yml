@@ -36,7 +36,6 @@ services:
       DATABASE_URL: postgis://${POSTGRES_USER:-dobry_shkaf}:${POSTGRES_PASSWORD:-dobry_shkaf}@db:5432/${POSTGRES_DB:-dobry_shkaf}
       REDIS_URL: redis://redis:6379/0
       EMAIL_BACKEND: ${EMAIL_BACKEND:-django.core.mail.backends.console.EmailBackend}
-      RESERVATION_TTL_HOURS: ${RESERVATION_TTL_HOURS:-72}
     volumes:
       - .:/app
     ports:

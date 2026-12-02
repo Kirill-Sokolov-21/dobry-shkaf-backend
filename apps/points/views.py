@@ -26,7 +26,7 @@ class PointListView(APIView):
         summary="Список пунктов для карты и списка",
         parameters=[
             OpenApiParameter("category_id", int, description="Какую категорию принимает пункт"),
-            OpenApiParameter("exchange_format", str, description="Формат обмена"),
+            OpenApiParameter("exchange_format", str, description="Формат обмена (пункт поддерживает его среди прочих)"),
             OpenApiParameter("open_now", bool, description="Только открытые сейчас"),
             OpenApiParameter("lat", float, description="Широта"),
             OpenApiParameter("lng", float, description="Долгота"),
@@ -40,11 +40,11 @@ class PointListView(APIView):
         query.is_valid(raise_exception=True)
         params = query.validated_data
 
-        points = Point.objects.filter(is_active=True).prefetch_related("schedule")
+        points = Point.objects.filter(is_active=True).prefetch_related("schedule", "accepted_categories")
         if "category_id" in params:
             points = points.filter(accepted_categories=params["category_id"])
         if "exchange_format" in params:
-            points = points.filter(exchange_format=params["exchange_format"])
+            points = points.filter(exchange_formats__contains=[params["exchange_format"]])
         if "lat" in params:
             origin = GeoPoint(params["lng"], params["lat"], srid=4326)
             points = points.annotate(distance=Distance("location", origin))
@@ -73,7 +73,9 @@ class PointDetailView(APIView):
         auth=[],
     )
     def get(self, request, pointId):
-        point = Point.objects.filter(pk=pointId, is_active=True).prefetch_related("schedule").first()
+        point = (
+            Point.objects.filter(pk=pointId, is_active=True).prefetch_related("schedule", "accepted_categories").first()
+        )
         if point is None:
             raise NotFound("Пункт не найден")
         return Response(PointSerializer(point).data)

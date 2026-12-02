@@ -11,20 +11,30 @@ class PointSerializer(serializers.ModelSerializer):
     longitude = serializers.SerializerMethodField()
     is_open_now = serializers.SerializerMethodField()
     distance_km = serializers.SerializerMethodField()
+    exchange_formats = serializers.ListField(
+        child=serializers.ChoiceField(choices=Point.ExchangeFormat.choices), read_only=True
+    )
+    categories = serializers.SlugRelatedField(
+        source="accepted_categories", slug_field="slug", many=True, read_only=True
+    )
 
     class Meta:
         model = Point
         fields = [
             "id",
             "name",
+            "city",
             "address",
+            "description",
+            "phone",
             "latitude",
             "longitude",
             "work_hours",
             "is_open_now",
             "has_ramp",
             "has_parking",
-            "exchange_format",
+            "exchange_formats",
+            "categories",
             "distance_km",
         ]
 

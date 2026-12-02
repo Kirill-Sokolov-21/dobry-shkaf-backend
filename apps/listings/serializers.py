@@ -1,12 +1,36 @@
+from urllib.parse import urlparse
+
+from django.conf import settings
+from django.core.files.storage import default_storage
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from .models import Category, Listing
 
+PHOTOS_DIR = "listings/"
+
+
+class SubcategorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Category
+        fields = ["id", "name"]
+
+
+class CategorySerializer(serializers.ModelSerializer):
+    subcategories = SubcategorySerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Category
+        fields = ["id", "slug", "name", "subcategories"]
+
 
 class ListingSerializer(serializers.ModelSerializer):
-    category_id = serializers.IntegerField(read_only=True)
+    category_id = serializers.IntegerField(read_only=True, allow_null=True)
+    category = serializers.SlugRelatedField(slug_field="slug", read_only=True, allow_null=True)
+    subcategory_id = serializers.IntegerField(read_only=True, allow_null=True)
+    subcategory = serializers.SlugRelatedField(slug_field="name", read_only=True, allow_null=True)
     owner_id = serializers.IntegerField(read_only=True)
+    owner_name = serializers.CharField(source="owner.first_name", read_only=True)
     photos = serializers.SerializerMethodField()
     rejection_reason = serializers.CharField(
         read_only=True, help_text="Причина отказа или блокировки (только если есть)"
@@ -19,13 +43,19 @@ class ListingSerializer(serializers.ModelSerializer):
             "title",
             "description",
             "category_id",
+            "category",
+            "subcategory_id",
+            "subcategory",
             "size",
             "condition",
+            "city",
             "deal_type",
             "price_points",
             "photos",
             "status",
             "owner_id",
+            "owner_name",
+            "created_at",
             "rejection_reason",
         ]
         read_only_fields = fields
@@ -36,23 +66,42 @@ class ListingSerializer(serializers.ModelSerializer):
 
     def to_representation(self, listing):
         data = super().to_representation(listing)
-        # В контракте category_id и condition не nullable — пустые значения не отдаём
-        if data["category_id"] is None:
-            del data["category_id"]
-        if not data["condition"]:
+        if not data["condition"]:  # в контракте condition — enum без пустой строки
             del data["condition"]
         if not data["rejection_reason"]:
             del data["rejection_reason"]
         return data
 
 
+def _is_own_upload(url: str) -> bool:
+    path = urlparse(url).path
+    prefix = f"{settings.MEDIA_URL}{PHOTOS_DIR}"
+    if not path.startswith(prefix) or ".." in path:
+        return False
+    return default_storage.exists(path.removeprefix(settings.MEDIA_URL))
+
+
 class ListingCreateSerializer(serializers.ModelSerializer):
     """ListingCreate из контракта: и для POST /listings, и для PATCH /listings/{id}."""
 
     category_id = serializers.PrimaryKeyRelatedField(
-        source="category", queryset=Category.objects.all(), required=False
+        source="category", queryset=Category.objects.filter(parent__isnull=True), required=False, allow_null=True
+    )
+    subcategory_id = serializers.PrimaryKeyRelatedField(
+        source="subcategory",
+        queryset=Category.objects.filter(parent__isnull=False),
+        required=False,
+        allow_null=True,
     )
     price_points = serializers.IntegerField(min_value=1, required=False, allow_null=True)
+    # Строка, а не URLField: ссылку проверяет _is_own_upload (наш файл в MEDIA_ROOT),
+    # а стандартный валидатор URL отвергает внутренние имена хостов без домена
+    photos = serializers.ListField(
+        child=serializers.CharField(max_length=500),
+        required=False,
+        max_length=Listing.MAX_PHOTOS,
+        help_text="Ссылки из ответа POST /uploads",
+    )
     status = serializers.ChoiceField(
         choices=[Listing.Status.DRAFT, Listing.Status.PENDING],
         required=False,
@@ -61,14 +110,44 @@ class ListingCreateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Listing
-        fields = ["title", "description", "category_id", "size", "condition", "deal_type", "price_points", "status"]
+        fields = [
+            "title",
+            "description",
+            "category_id",
+            "subcategory_id",
+            "size",
+            "condition",
+            "city",
+            "deal_type",
+            "price_points",
+            "photos",
+            "status",
+        ]
+
+    def validate_photos(self, urls):
+        if any(not _is_own_upload(url) for url in urls):
+            raise serializers.ValidationError("Загрузите фото через POST /uploads и передайте ссылки из ответа")
+        return urls
 
     def validate(self, attrs):
         instance = self.instance
-        deal_type = attrs.get("deal_type", instance.deal_type if instance else None)
-        price = attrs["price_points"] if "price_points" in attrs else (instance.price_points if instance else None)
 
-        if deal_type == Listing.DealType.POINTS:
+        def current(field):
+            return attrs[field] if field in attrs else getattr(instance, field, None)
+
+        category, subcategory = current("category"), current("subcategory")
+        if "category" in attrs and "subcategory" not in attrs and subcategory and subcategory.parent_id != (
+            category.pk if category else None
+        ):
+            attrs["subcategory"] = subcategory = None  # сменили категорию — старая подкатегория не подходит
+        if subcategory is not None:
+            if category is None:
+                attrs["category"] = category = subcategory.parent
+            elif subcategory.parent_id != category.pk:
+                raise serializers.ValidationError({"subcategory_id": ["Подкатегория не относится к выбранной категории"]})
+
+        if current("deal_type") == Listing.DealType.POINTS:
+            price = current("price_points")
             if not price:
                 raise serializers.ValidationError({"price_points": ["Укажите цену в баллах"]})
             attrs["price_points"] = price
@@ -76,8 +155,39 @@ class ListingCreateSerializer(serializers.ModelSerializer):
             attrs["price_points"] = None  # цена бывает только у сделок «за баллы»
         return attrs
 
+    def _save_photos(self, listing, urls):
+        if urls is None:
+            return
+        listing.photos.all().delete()
+        listing.photos.bulk_create(
+            [listing.photos.model(listing=listing, url=url, position=i) for i, url in enumerate(urls)]
+        )
+
+    def create(self, validated_data):
+        photos = validated_data.pop("photos", None)
+        listing = super().create(validated_data)
+        self._save_photos(listing, photos)
+        return listing
+
+    def update(self, instance, validated_data):
+        photos = validated_data.pop("photos", None)
+        listing = super().update(instance, validated_data)
+        self._save_photos(listing, photos)
+        return listing
+
 
 class ListingQuerySerializer(serializers.Serializer):
     category_id = serializers.IntegerField(required=False, min_value=1)
     deal_type = serializers.ChoiceField(choices=Listing.DealType.choices, required=False)
     size = serializers.CharField(required=False, max_length=50)
+    city = serializers.CharField(required=False, max_length=100)
+
+
+class UploadSerializer(serializers.Serializer):
+    files = serializers.ListField(
+        child=serializers.FileField(), min_length=1, max_length=settings.UPLOAD_MAX_FILES
+    )
+
+
+class UploadResultSerializer(serializers.Serializer):
+    urls = serializers.ListField(child=serializers.URLField())
