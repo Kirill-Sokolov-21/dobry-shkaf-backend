@@ -19,6 +19,16 @@ DEBUG = env("DJANGO_DEBUG")
 SECRET_KEY = env("DJANGO_SECRET_KEY", default="dev-insecure-secret-key-change-me")
 ALLOWED_HOSTS = env("DJANGO_ALLOWED_HOSTS")
 
+# За обратным прокси (Caddy на хостинге): доверяем его заголовкам о схеме и хосте,
+# чтобы ссылки на фото строились как https://<домен>/media/...
+if env.bool("BEHIND_PROXY", default=False):
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    USE_X_FORWARDED_HOST = True
+# Для входа в админку Django по https://<домен>/django-admin/
+CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
+if not DEBUG and SECRET_KEY.startswith("dev-insecure"):
+    raise RuntimeError("На сервере задайте DJANGO_SECRET_KEY (см. .env.prod.example)")
+
 # --- Приложения -------------------------------------------------------------
 
 DJANGO_APPS = [

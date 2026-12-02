@@ -1,0 +1,26 @@
+# Caddy сам получает и продлевает HTTPS-сертификат для домена из переменной DOMAIN.
+{$DOMAIN} {
+	encode gzip
+
+	# Статика админки Django и загруженные фото объявлений
+	handle_path /static/* {
+		root * /srv/static
+		file_server
+	}
+	handle_path /media/* {
+		root * /srv/media
+		header Cache-Control "public, max-age=604800"
+		file_server
+	}
+
+	# API, WebSocket чата, админка — в Django
+	@backend path /api/* /ws/* /django-admin/* /health/
+	handle @backend {
+		reverse_proxy web:8000
+	}
+
+	# Всё остальное — сайт на React
+	handle {
+		reverse_proxy frontend:80
+	}
+}
