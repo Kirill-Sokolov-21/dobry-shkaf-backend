@@ -1,6 +1,9 @@
+from django.contrib.gis.geos import Point as GeoPoint
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+
+from apps.listings.models import Category
 
 from .models import Point
 from .services import is_open
@@ -61,6 +64,52 @@ class PointSerializer(serializers.ModelSerializer):
         if data["distance_km"] is None:  # расстояние есть, только если переданы lat и lng
             del data["distance_km"]
         return data
+
+
+class PointWriteSerializer(serializers.ModelSerializer):
+    """PointWrite: создание (администратор) и изменение (администратор или организатор пункта)."""
+
+    latitude = serializers.FloatField(min_value=-90, max_value=90, write_only=True)
+    longitude = serializers.FloatField(min_value=-180, max_value=180, write_only=True)
+    exchange_formats = serializers.ListField(
+        child=serializers.ChoiceField(choices=Point.ExchangeFormat.choices), required=False
+    )
+    categories = serializers.SlugRelatedField(
+        source="accepted_categories",
+        slug_field="slug",
+        many=True,
+        required=False,
+        queryset=Category.objects.filter(parent__isnull=True),
+        help_text="Коды (slug) принимаемых категорий",
+    )
+
+    class Meta:
+        model = Point
+        fields = [
+            "name",
+            "city",
+            "address",
+            "description",
+            "phone",
+            "latitude",
+            "longitude",
+            "work_hours",
+            "has_ramp",
+            "has_parking",
+            "exchange_formats",
+            "categories",
+        ]
+
+    def validate(self, attrs):
+        instance = self.instance
+        has_lat, has_lng = "latitude" in attrs, "longitude" in attrs
+        if instance is None and not (has_lat and has_lng):
+            raise serializers.ValidationError("Укажите координаты пункта (latitude и longitude)")
+        if has_lat != has_lng:
+            raise serializers.ValidationError("Передайте latitude и longitude вместе")
+        if has_lat:
+            attrs["location"] = GeoPoint(attrs.pop("longitude"), attrs.pop("latitude"), srid=4326)
+        return attrs
 
 
 class PointQuerySerializer(serializers.Serializer):

@@ -90,6 +90,20 @@ class EmailSetSerializer(serializers.Serializer):
         return value.strip().lower()
 
 
+class AdminUserSerializer(UserSerializer):
+    """Пользователь в админке сайта: роли, пункты, права администратора."""
+
+    is_admin = serializers.BooleanField(source="is_staff", read_only=True)
+
+    class Meta(UserSerializer.Meta):
+        fields = ["id", "phone", "first_name", "city", "role", "is_admin", "memberships", "date_joined", "is_active"]
+        read_only_fields = fields
+
+
+class AdminUserUpdateSerializer(serializers.Serializer):
+    is_admin = serializers.BooleanField(help_text="Выдать или снять права администратора")
+
+
 class PublicUserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User

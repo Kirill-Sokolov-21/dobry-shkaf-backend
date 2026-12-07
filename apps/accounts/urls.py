@@ -9,4 +9,6 @@ urlpatterns = [
     path("me", views.MeView.as_view(), name="me"),
     path("me/email", views.MeEmailView.as_view(), name="me-email"),
     path("users/<int:userId>", views.UserLookupView.as_view(), name="user-lookup"),
+    path("admin/users", views.AdminUserListView.as_view(), name="admin-users"),
+    path("admin/users/<int:userId>", views.AdminUserDetailView.as_view(), name="admin-user"),
 ]

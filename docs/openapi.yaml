@@ -200,7 +200,76 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
       security: []
+    post:
+      tags: [Пункты на карте]
+      summary: Создать пункт
+      operationId: postPoints
+      x-access: [администратор]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PointWrite'}
+      responses:
+        '201':
+          description: Пункт создан
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Point'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
   /points/{pointId}:
+    patch:
+      tags: [Пункты на карте]
+      summary: Изменить пункт
+      operationId: patchPointsPointid
+      x-access: [организатор, администратор]
+      description: Администратор — любой пункт, организатор — свой.
+      parameters:
+      - name: pointId
+        in: path
+        required: true
+        description: ID пункта
+        schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PointWrite'}
+      responses:
+        '200':
+          description: Пункт изменён
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Point'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+    delete:
+      tags: [Пункты на карте]
+      summary: Убрать пункт с карты
+      operationId: deletePointsPointid
+      x-access: [администратор]
+      description: Пункт скрывается, история приёмов и смен сохраняется.
+      parameters:
+      - name: pointId
+        in: path
+        required: true
+        description: ID пункта
+        schema: {type: integer}
+      responses:
+        '204':
+          description: Пункт убран
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
     get:
       tags: [Пункты на карте]
       summary: Карточка пункта
@@ -977,6 +1046,67 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
+  /admin/users:
+    get:
+      tags: [Администратор]
+      summary: Пользователи
+      operationId: getAdminUsers
+      x-access: [администратор]
+      description: Поиск по имени, телефону или ID. Сначала новые.
+      parameters:
+      - name: q
+        in: query
+        description: Имя, телефон или ID
+        schema: {type: string}
+      - name: page
+        in: query
+        description: Номер страницы
+        schema: {type: integer, default: 1}
+      - name: page_size
+        in: query
+        description: Записей на странице
+        schema: {type: integer, default: 20}
+      responses:
+        '200':
+          description: Пользователи
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/AdminUser'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /admin/users/{userId}:
+    patch:
+      tags: [Администратор]
+      summary: Выдать или снять права администратора
+      operationId: patchAdminUsersUserid
+      x-access: [администратор]
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        description: ID пользователя
+        schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AdminUserUpdate'}
+      responses:
+        '200':
+          description: Права изменены
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminUser'}
+        default:
+          description: Ошибка (400, 401, 403, 404 или 409)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
   /admin/listings:
     get:
       tags: [Администратор]
@@ -1099,6 +1229,51 @@ components:
           type: string
           enum: [volunteer, organizer]
       required: [point_id, point_name, role]
+    AdminUser:
+      type: object
+      properties:
+        id: {type: integer}
+        phone: {type: string}
+        first_name: {type: string}
+        city: {type: string}
+        role:
+          type: string
+          enum: [user, volunteer, organizer, admin]
+        is_admin: {type: boolean}
+        memberships:
+          type: array
+          items: {$ref: '#/components/schemas/Membership'}
+        date_joined: {type: string, format: date-time}
+        is_active: {type: boolean}
+      required: [id, phone, first_name, role, is_admin, memberships]
+    AdminUserUpdate:
+      type: object
+      properties:
+        is_admin: {type: boolean, description: Выдать или снять права администратора}
+      required: [is_admin]
+    PointWrite:
+      type: object
+      properties:
+        name: {type: string}
+        city: {type: string}
+        address: {type: string}
+        description: {type: string}
+        phone: {type: string}
+        latitude: {type: number}
+        longitude: {type: number}
+        work_hours: {type: string}
+        has_ramp: {type: boolean}
+        has_parking: {type: boolean}
+        exchange_formats:
+          type: array
+          items:
+            type: string
+            enum: [free, points, barter, container, charity]
+        categories:
+          type: array
+          description: Коды (slug) принимаемых категорий
+          items: {type: string}
+      required: [name, address, latitude, longitude]
     PublicUser:
       type: object
       properties:

@@ -1,12 +1,14 @@
 from django.contrib.auth import authenticate
 from django.core import signing
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.authtoken.models import Token
 from rest_framework.exceptions import AuthenticationFailed, NotFound, PermissionDenied, ValidationError
-from rest_framework.permissions import AllowAny
+from rest_framework.generics import GenericAPIView
+from rest_framework.permissions import AllowAny, IsAdminUser
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
@@ -22,6 +24,8 @@ from .serializers import (
     LoginSerializer,
     InfoMessageSerializer,
     PublicUserSerializer,
+    AdminUserSerializer,
+    AdminUserUpdateSerializer,
     RegisterSerializer,
     UserSerializer,
 )
@@ -152,6 +156,58 @@ class UserLookupView(APIView):
         if user is None:
             raise NotFound("Участник с таким ID не найден")
         return Response(PublicUserSerializer(user).data)
+
+
+class AdminUserListView(GenericAPIView):
+    permission_classes = [IsAdminUser]
+    serializer_class = AdminUserSerializer
+
+    @extend_schema(
+        operation_id="getAdminUsers",
+        tags=["Администратор"],
+        summary="Пользователи",
+        description="Поиск по имени, телефону или ID. Сначала новые.",
+        parameters=[
+            OpenApiParameter("q", str, description="Имя, телефон или ID"),
+            OpenApiParameter("page", int, description="Номер страницы"),
+            OpenApiParameter("page_size", int, description="Записей на странице"),
+        ],
+        responses=with_errors({200: AdminUserSerializer(many=True)}, 401, 403),
+    )
+    def get(self, request):
+        users = User.objects.prefetch_related("memberships__point").order_by("-date_joined", "-id")
+        q = request.query_params.get("q", "").strip()
+        if q:
+            condition = Q(first_name__icontains=q) | Q(phone__icontains=q)
+            if q.isdigit():
+                condition |= Q(pk=int(q))
+            users = users.filter(condition)
+        page = self.paginate_queryset(users)
+        return self.get_paginated_response(AdminUserSerializer(page, many=True).data)
+
+
+class AdminUserDetailView(APIView):
+    permission_classes = [IsAdminUser]
+
+    @extend_schema(
+        operation_id="patchAdminUsersUserid",
+        tags=["Администратор"],
+        summary="Выдать или снять права администратора",
+        request=AdminUserUpdateSerializer,
+        responses=with_errors({200: AdminUserSerializer}, 400, 401, 403, 404),
+    )
+    def patch(self, request, userId):
+        serializer = AdminUserUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = User.objects.filter(pk=userId).first()
+        if user is None:
+            raise NotFound("Пользователь не найден")
+        is_admin = serializer.validated_data["is_admin"]
+        if user.pk == request.user.pk and not is_admin:
+            raise ValidationError({"is_admin": ["Нельзя снять права администратора с самого себя"]})
+        user.is_staff = is_admin
+        user.save(update_fields=["is_staff"])
+        return Response(AdminUserSerializer(user).data)
 
 
 class EmailConfirmView(APIView):
