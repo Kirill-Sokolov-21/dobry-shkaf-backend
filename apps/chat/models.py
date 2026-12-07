@@ -44,3 +44,24 @@ class Message(models.Model):
 
     def __str__(self):
         return self.text[:50]
+
+
+class TeamMessage(models.Model):
+    """Сообщение в чате команды пункта (волонтёры, организаторы, администраторы)."""
+
+    point = models.ForeignKey(
+        "points.Point", on_delete=models.CASCADE, related_name="team_messages", verbose_name="пункт"
+    )
+    sender = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="team_messages", verbose_name="отправитель"
+    )
+    text = models.TextField("текст")
+    created_at = models.DateTimeField("отправлено", default=timezone.now, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        verbose_name = "сообщение команды"
+        verbose_name_plural = "чат команд пунктов"
+
+    def __str__(self):
+        return self.text[:50]

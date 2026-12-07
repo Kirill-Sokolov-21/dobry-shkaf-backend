@@ -3,12 +3,13 @@ from django.db import models
 
 
 class Notification(models.Model):
-    """Уведомление на сайте. Метода API для них в контракте пока нет —
-    они копятся в базе и видны в админке; push и почту добавим позже."""
+    """Уведомление на сайте (колокольчик в шапке): GET /me/notifications."""
 
     class Kind(models.TextChoices):
         MODERATION = "moderation", "модерация"
         EXCHANGE = "exchange", "обмен"
+        COMPLAINT = "complaint", "жалоба"
+        POINT = "point", "работа пункта"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications", verbose_name="кому"

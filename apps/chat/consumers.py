@@ -33,3 +33,6 @@ class ChatConsumer(AsyncJsonWebsocketConsumer):
 
     async def message_new(self, event):
         await self.send_json(event["payload"])
+
+    async def team_message(self, event):
+        await self.send_json(event["payload"])

@@ -1107,6 +1107,232 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
+  /points/{pointId}/stock:
+    get:
+      tags: [Работа пункта]
+      summary: Остатки на складе пункта
+      operationId: getPointsPointidStock
+      x-access: [волонтёр, организатор, администратор]
+      description: По категориям верхнего уровня. Вещи на переработку на склад не попадают.
+      parameters:
+      - {name: pointId, in: path, required: true, description: ID пункта, schema: {type: integer}}
+      responses:
+        '200':
+          description: Остатки
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/StockItem'}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /points/{pointId}/operations:
+    get:
+      tags: [Работа пункта]
+      summary: История операций склада
+      operationId: getPointsPointidOperations
+      x-access: [волонтёр, организатор, администратор]
+      description: Последние 100 операций — приём, выдача, списание. Сначала новые.
+      parameters:
+      - {name: pointId, in: path, required: true, description: ID пункта, schema: {type: integer}}
+      responses:
+        '200':
+          description: Операции
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/StockOperation'}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /points/{pointId}/issues:
+    post:
+      tags: [Работа пункта]
+      summary: Выдать вещи участнику
+      operationId: postPointsPointidIssues
+      x-access: [волонтёр, организатор, администратор]
+      description: Вещи списываются со склада, эко-баллы — у участника (если points_cost больше 0). Не хватает вещей или баллов — 409.
+      parameters:
+      - {name: pointId, in: path, required: true, description: ID пункта, schema: {type: integer}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/IssueCreate'}}}
+      responses:
+        '201':
+          description: Выдача оформлена
+          content: {application/json: {schema: {$ref: '#/components/schemas/IssueResult'}}}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /points/{pointId}/writeoffs:
+    post:
+      tags: [Работа пункта]
+      summary: Списать вещи со склада
+      operationId: postPointsPointidWriteoffs
+      x-access: [организатор, администратор]
+      parameters:
+      - {name: pointId, in: path, required: true, description: ID пункта, schema: {type: integer}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/WriteOffCreate'}}}
+      responses:
+        '201':
+          description: Списание оформлено
+          content: {application/json: {schema: {$ref: '#/components/schemas/WriteOffResult'}}}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /points/{pointId}/report:
+    get:
+      tags: [Работа пункта]
+      summary: Отчёт пункта за период
+      operationId: getPointsPointidReport
+      x-access: [организатор, администратор]
+      description: По умолчанию — последние 30 дней.
+      parameters:
+      - {name: pointId, in: path, required: true, description: ID пункта, schema: {type: integer}}
+      - {name: date_from, in: query, description: С какой даты (ГГГГ-ММ-ДД), schema: {type: string, format: date}}
+      - {name: date_to, in: query, description: По какую дату включительно (ГГГГ-ММ-ДД), schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: Отчёт
+          content: {application/json: {schema: {$ref: '#/components/schemas/PointReport'}}}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /points/{pointId}/team-chat:
+    get:
+      tags: [Чат]
+      summary: Сообщения чата команды пункта
+      operationId: getPointsPointidTeamChat
+      x-access: [волонтёр, организатор, администратор]
+      description: Сначала новые. Новые сообщения приходят по WebSocket событием team.message с point_id и message.
+      parameters:
+      - {name: pointId, in: path, required: true, description: ID пункта, schema: {type: integer}}
+      - {name: page, in: query, description: Номер страницы, schema: {type: integer, default: 1}}
+      - {name: page_size, in: query, description: Записей на странице, schema: {type: integer, default: 20}}
+      responses:
+        '200':
+          description: Сообщения
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/TeamMessage'}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+    post:
+      tags: [Чат]
+      summary: Написать в чат команды
+      operationId: postPointsPointidTeamChat
+      x-access: [волонтёр, организатор, администратор]
+      parameters:
+      - {name: pointId, in: path, required: true, description: ID пункта, schema: {type: integer}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/MessageCreate'}}}
+      responses:
+        '201':
+          description: Сообщение отправлено
+          content: {application/json: {schema: {$ref: '#/components/schemas/TeamMessage'}}}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /me/notifications:
+    get:
+      tags: [Профиль]
+      summary: Мои уведомления
+      operationId: getMeNotifications
+      x-access: [участник]
+      description: Последние 30 уведомлений и число непрочитанных.
+      responses:
+        '200':
+          description: Уведомления
+          content: {application/json: {schema: {$ref: '#/components/schemas/NotificationsInfo'}}}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /me/notifications/read:
+    post:
+      tags: [Профиль]
+      summary: Отметить все уведомления прочитанными
+      operationId: postMeNotificationsRead
+      x-access: [участник]
+      responses:
+        '200':
+          description: Готово
+          content: {application/json: {schema: {$ref: '#/components/schemas/NotificationsInfo'}}}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /listings/{listingId}/complaints:
+    post:
+      tags: [Объявления]
+      summary: Пожаловаться на объявление
+      operationId: postListingsListingidComplaints
+      x-access: [участник]
+      description: Повторная жалоба того же участника, пока первая не разобрана, возвращает её (200).
+      parameters:
+      - {name: listingId, in: path, required: true, description: ID объявления, schema: {type: integer}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ComplaintCreate'}}}
+      responses:
+        '200':
+          description: Жалоба уже подана
+          content: {application/json: {schema: {$ref: '#/components/schemas/Complaint'}}}
+        '201':
+          description: Жалоба подана
+          content: {application/json: {schema: {$ref: '#/components/schemas/Complaint'}}}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /admin/complaints:
+    get:
+      tags: [Администратор]
+      summary: Жалобы
+      operationId: getAdminComplaints
+      x-access: [администратор]
+      parameters:
+      - {name: status, in: query, description: 'open, resolved или rejected', schema: {type: string, default: open}}
+      - {name: page, in: query, description: Номер страницы, schema: {type: integer, default: 1}}
+      - {name: page_size, in: query, description: Записей на странице, schema: {type: integer, default: 20}}
+      responses:
+        '200':
+          description: Жалобы
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Complaint'}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /admin/complaints/{complaintId}/decision:
+    post:
+      tags: [Администратор]
+      summary: Разобрать жалобу
+      operationId: postAdminComplaintsComplaintidDecision
+      x-access: [администратор]
+      description: resolve — меры приняты (можно сразу заблокировать объявление), reject — жалоба отклонена.
+      parameters:
+      - {name: complaintId, in: path, required: true, description: ID жалобы, schema: {type: integer}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ComplaintDecision'}}}
+      responses:
+        '200':
+          description: Жалоба разобрана
+          content: {application/json: {schema: {$ref: '#/components/schemas/Complaint'}}}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /admin/analytics:
+    get:
+      tags: [Администратор]
+      summary: Аналитика платформы
+      operationId: getAdminAnalytics
+      x-access: [администратор]
+      responses:
+        '200':
+          description: Сводка
+          content: {application/json: {schema: {$ref: '#/components/schemas/Analytics'}}}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /admin/integrations:
+    get:
+      tags: [Администратор]
+      summary: Состояние интеграций
+      operationId: getAdminIntegrations
+      x-access: [администратор]
+      description: Проверка сервисов сервера — база, Redis, почта, хранилище фото.
+      responses:
+        '200':
+          description: Интеграции
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Integration'}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
   /admin/listings:
     get:
       tags: [Администратор]
@@ -1530,3 +1756,171 @@ components:
           enum: [approve, reject, block]
         reason: {type: string, description: Причина (для reject и block)}
       required: [decision]
+    StockItem:
+      type: object
+      properties:
+        category_id: {type: integer}
+        category: {type: string, description: Код (slug) категории}
+        category_name: {type: string}
+        items_in: {type: integer}
+        items_issued: {type: integer}
+        items_written_off: {type: integer}
+        items_left: {type: integer}
+        weight_left_kg: {type: number}
+      required: [category_id, category, items_left, weight_left_kg]
+    StockOperation:
+      type: object
+      properties:
+        kind: {type: string, enum: [intake, issue, writeoff]}
+        id: {type: integer}
+        created_at: {type: string, format: date-time}
+        user_id: {type: integer, nullable: true}
+        user_name: {type: string}
+        staff_name: {type: string}
+        items_count: {type: integer}
+        weight_kg: {type: number}
+        points: {type: integer, description: «+» начислено при приёме, «−» списано при выдаче}
+        description: {type: string}
+      required: [kind, id, created_at, items_count, points]
+    StockItemInput:
+      type: object
+      properties:
+        category_id: {type: integer}
+        weight_kg: {type: number}
+      required: [category_id]
+    IssueCreate:
+      type: object
+      properties:
+        user_id: {type: integer, description: ID участника, который забирает вещи}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/StockItemInput'}
+        points_cost: {type: integer, minimum: 0, description: Сколько эко-баллов списать (0 — бесплатно)}
+      required: [user_id, items]
+    IssueResult:
+      type: object
+      properties:
+        id: {type: integer}
+        points_spent: {type: integer}
+      required: [id, points_spent]
+    WriteOffCreate:
+      type: object
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/StockItemInput'}
+        reason: {type: string}
+      required: [items, reason]
+    WriteOffResult:
+      type: object
+      properties:
+        id: {type: integer}
+      required: [id]
+    PointReport:
+      type: object
+      properties:
+        date_from: {type: string, format: date}
+        date_to: {type: string, format: date}
+        intakes: {type: integer}
+        intake_items: {type: integer}
+        intake_kg: {type: number}
+        points_awarded: {type: integer}
+        issues: {type: integer}
+        issued_items: {type: integer}
+        points_spent: {type: integer}
+        writeoffs: {type: integer}
+        shifts: {type: integer}
+        shift_signups: {type: integer}
+        check_ins: {type: integer}
+        eco_mass_kg: {type: number}
+        eco_co2_kg: {type: number}
+        eco_water_l: {type: number}
+      required: [date_from, date_to, intakes, intake_kg, issues, shifts]
+    TeamMessage:
+      type: object
+      properties:
+        id: {type: integer}
+        sender_id: {type: integer}
+        sender_name: {type: string}
+        text: {type: string}
+        created_at: {type: string, format: date-time}
+      required: [id, sender_id, text]
+    Notification:
+      type: object
+      properties:
+        id: {type: integer}
+        kind: {type: string, enum: [moderation, exchange, complaint, point]}
+        text: {type: string}
+        is_read: {type: boolean}
+        created_at: {type: string, format: date-time}
+      required: [id, kind, text, is_read]
+    NotificationsInfo:
+      type: object
+      properties:
+        unread: {type: integer}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Notification'}
+      required: [unread, items]
+    ComplaintCreate:
+      type: object
+      properties:
+        text: {type: string, description: Что не так с объявлением}
+      required: [text]
+    Complaint:
+      type: object
+      properties:
+        id: {type: integer}
+        listing_id: {type: integer}
+        listing_title: {type: string}
+        listing_status: {type: string}
+        author_id: {type: integer}
+        author_name: {type: string}
+        text: {type: string}
+        status: {type: string, enum: [open, resolved, rejected]}
+        resolution: {type: string}
+        created_at: {type: string, format: date-time}
+        resolved_at: {type: string, format: date-time, nullable: true}
+      required: [id, listing_id, text, status]
+    ComplaintDecision:
+      type: object
+      properties:
+        decision: {type: string, enum: [resolve, reject]}
+        comment: {type: string, description: Ответ автору жалобы (обязателен при блокировке)}
+        block_listing: {type: boolean, description: Заблокировать объявление (только для resolve)}
+      required: [decision]
+    Analytics:
+      type: object
+      properties:
+        users: {type: integer}
+        points: {type: integer}
+        listings_by_status:
+          type: object
+          additionalProperties: {type: integer}
+        exchanges_completed: {type: integer}
+        exchanges_in_progress: {type: integer}
+        intakes: {type: integer}
+        intake_kg: {type: number}
+        complaints_open: {type: integer}
+        eco_mass_kg: {type: number}
+        eco_co2_kg: {type: number}
+        eco_water_l: {type: number}
+        top_points:
+          type: array
+          items:
+            type: object
+            properties:
+              point_id: {type: integer}
+              name: {type: string}
+              intakes: {type: integer}
+              intake_kg: {type: number}
+            required: [point_id, name, intakes, intake_kg]
+      required: [users, points, listings_by_status, exchanges_completed, intakes, eco_mass_kg, top_points]
+    Integration:
+      type: object
+      properties:
+        key: {type: string}
+        name: {type: string}
+        status: {type: string, enum: [ok, warning, error]}
+        detail: {type: string}
+      required: [key, name, status, detail]
