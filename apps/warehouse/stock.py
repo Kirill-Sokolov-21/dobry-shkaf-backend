@@ -30,13 +30,17 @@ def _top(category: Category) -> int:
 
 
 def _grouped(queryset):
-    """{id категории верхнего уровня: (штук, кг)}"""
+    """{id категории верхнего уровня: (штук, кг, штук без веса)}"""
     rows = (
         queryset.annotate(top=Coalesce(F("category__parent_id"), F("category_id")))
         .values("top")
-        .annotate(count=Count("id"), kg=Coalesce(Sum("weight_kg"), ZERO))
+        .annotate(
+            count=Count("id"),
+            kg=Coalesce(Sum("weight_kg"), ZERO),
+            unweighed=Count("id", filter=Q(weight_kg__isnull=True)),
+        )
     )
-    return {row["top"]: (row["count"], row["kg"]) for row in rows}
+    return {row["top"]: (row["count"], row["kg"], row["unweighed"]) for row in rows}
 
 
 def stock(point) -> list[dict]:
@@ -46,11 +50,16 @@ def stock(point) -> list[dict]:
 
     result = []
     for category in Category.objects.filter(parent__isnull=True):
-        items_in, kg_in = incoming.get(category.pk, (0, ZERO))
-        items_issued, kg_issued = issued.get(category.pk, (0, ZERO))
-        items_written, kg_written = written.get(category.pk, (0, ZERO))
+        items_in, kg_in, _ = incoming.get(category.pk, (0, ZERO, 0))
+        items_issued, kg_issued, unweighed_issued = issued.get(category.pk, (0, ZERO, 0))
+        items_written, kg_written, unweighed_written = written.get(category.pk, (0, ZERO, 0))
         if not (items_in or items_issued or items_written):
             continue
+        items_left = max(items_in - items_issued - items_written, 0)
+        # Вещи, выданные или списанные без взвешивания, считаем по среднему весу принятых
+        average = kg_in / items_in if items_in else ZERO
+        kg_out = kg_issued + kg_written + average * (unweighed_issued + unweighed_written)
+        weight_left = max(kg_in - kg_out, ZERO) if items_left else ZERO
         result.append(
             {
                 "category_id": category.pk,
@@ -59,8 +68,8 @@ def stock(point) -> list[dict]:
                 "items_in": items_in,
                 "items_issued": items_issued,
                 "items_written_off": items_written,
-                "items_left": max(items_in - items_issued - items_written, 0),
-                "weight_left_kg": max(kg_in - kg_issued - kg_written, ZERO),
+                "items_left": items_left,
+                "weight_left_kg": weight_left.quantize(Decimal("0.001")),
             }
         )
     return result

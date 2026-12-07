@@ -135,3 +135,14 @@ def test_outsider_has_no_access(point, anna):
 
 def test_admin_sees_any_point(point, admin_user):
     assert client_for(admin_user).get(url(point, "report")).status_code == 200
+
+
+def test_unweighed_issue_reduces_weight_by_average(volunteer, point, anna, jacket):
+    accept(volunteer, point, anna, [{"category_id": jacket.pk, "weight_kg": 2}, {"category_id": jacket.pk, "weight_kg": 1}])
+    client_for(volunteer).post(url(point, "issues"), {"user_id": anna.pk, "items": [{"category_id": jacket.pk}]}, format="json")
+    row = stock_of(volunteer, point)["adult-clothes"]
+    assert row["items_left"] == 1
+    assert row["weight_left_kg"] == pytest.approx(1.5)
+
+    client_for(volunteer).post(url(point, "issues"), {"user_id": anna.pk, "items": [{"category_id": jacket.pk}]}, format="json")
+    assert stock_of(volunteer, point)["adult-clothes"]["weight_left_kg"] == 0
