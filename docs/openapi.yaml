@@ -57,6 +57,22 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
       security: []
+  /auth/vk:
+    post:
+      tags: [Авторизация]
+      summary: Вход через VK ID
+      operationId: postAuthVk
+      x-access: [гость]
+      security: []
+      description: Фронтенд передаёт access token VK ID. Сервер проверяет его в VK ID и находит участника по VK ID или регистрирует нового (без телефона и пароля). 503 — VK ID недоступен или не настроен.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/VkLogin'}}}
+      responses:
+        '200':
+          description: Вход выполнен
+          content: {application/json: {schema: {$ref: '#/components/schemas/AuthResult'}}}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
   /auth/login:
     post:
       tags: [Авторизация]
@@ -342,6 +358,79 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
+  /listings/{listingId}/favorite:
+    put:
+      tags: [Объявления]
+      summary: Добавить в избранное (лайк)
+      operationId: putListingsListingidFavorite
+      x-access: [участник]
+      parameters:
+      - {name: listingId, in: path, required: true, description: ID объявления, schema: {type: integer}}
+      responses:
+        '200':
+          description: Состояние лайка
+          content: {application/json: {schema: {$ref: '#/components/schemas/FavoriteState'}}}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+    delete:
+      tags: [Объявления]
+      summary: Убрать из избранного
+      operationId: deleteListingsListingidFavorite
+      x-access: [участник]
+      parameters:
+      - {name: listingId, in: path, required: true, description: ID объявления, schema: {type: integer}}
+      responses:
+        '200':
+          description: Состояние лайка
+          content: {application/json: {schema: {$ref: '#/components/schemas/FavoriteState'}}}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /me/favorites:
+    get:
+      tags: [Профиль]
+      summary: Избранные объявления
+      operationId: getMeFavorites
+      x-access: [участник]
+      description: Объявления, которые я отметил сердечком (только опубликованные и отданные). Сначала новые лайки.
+      parameters:
+      - {name: page, in: query, description: Номер страницы, schema: {type: integer, default: 1}}
+      - {name: page_size, in: query, description: Записей на странице, schema: {type: integer, default: 20}}
+      responses:
+        '200':
+          description: Объявления
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Listing'}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /me/role-requests:
+    get:
+      tags: [Работа пункта]
+      summary: Мои заявки на роль
+      operationId: getMeRoleRequests
+      x-access: [участник]
+      responses:
+        '200':
+          description: Заявки
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/RoleRequest'}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+    post:
+      tags: [Работа пункта]
+      summary: Подать заявку на роль
+      operationId: postMeRoleRequests
+      x-access: [участник]
+      description: Стать волонтёром или организатором пункта. Пока заявка в тот же пункт не рассмотрена, новую подать нельзя (409).
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/RoleRequestCreate'}}}
+      responses:
+        '201':
+          description: Заявка подана
+          content: {application/json: {schema: {$ref: '#/components/schemas/RoleRequest'}}}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
   /me/listings:
     get:
       tags: [Объявления]
@@ -1079,6 +1168,59 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
+  /admin/users/{userId}/points:
+    post:
+      tags: [Администратор]
+      summary: Начислить или списать эко-баллы
+      operationId: postAdminUsersUseridPoints
+      x-access: [администратор]
+      description: Ручная операция администратора. Баланс не может уйти в минус (409). Участник получает уведомление.
+      parameters:
+      - {name: userId, in: path, required: true, description: ID пользователя, schema: {type: integer}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AdminPointsGrant'}}}
+      responses:
+        '200':
+          description: Баланс и история участника
+          content: {application/json: {schema: {$ref: '#/components/schemas/PointsInfo'}}}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /admin/role-requests:
+    get:
+      tags: [Администратор]
+      summary: Заявки на роль
+      operationId: getAdminRoleRequests
+      x-access: [администратор]
+      parameters:
+      - {name: status, in: query, description: 'pending, approved или rejected', schema: {type: string, default: pending}}
+      - {name: page, in: query, description: Номер страницы, schema: {type: integer, default: 1}}
+      - {name: page_size, in: query, description: Записей на странице, schema: {type: integer, default: 20}}
+      responses:
+        '200':
+          description: Заявки
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/RoleRequest'}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /admin/role-requests/{requestId}/decision:
+    post:
+      tags: [Администратор]
+      summary: Одобрить или отклонить заявку на роль
+      operationId: postAdminRoleRequestsRequestidDecision
+      x-access: [администратор]
+      description: approve — участник сразу попадает в команду пункта с запрошенной ролью.
+      parameters:
+      - {name: requestId, in: path, required: true, description: ID заявки, schema: {type: integer}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/RoleRequestDecision'}}}
+      responses:
+        '200':
+          description: Заявка рассмотрена
+          content: {application/json: {schema: {$ref: '#/components/schemas/RoleRequest'}}}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
   /admin/users/{userId}:
     patch:
       tags: [Администратор]
@@ -1431,7 +1573,9 @@ components:
       type: object
       properties:
         id: {type: integer}
-        phone: {type: string, example: '+79001234567'}
+        phone: {type: string, nullable: true, example: '+79001234567', description: Нет у тех, кто вошёл через VK}
+        vk_id: {type: string, nullable: true, description: ID во ВКонтакте, если вход через VK ID}
+        avatar_url: {type: string, description: Аватар из VK (может быть пустым)}
         email: {type: string, format: email, nullable: true, description: Необязательная почта, подключается в профиле}
         email_confirmed: {type: boolean, description: Почта подтверждена}
         first_name: {type: string}
@@ -1445,7 +1589,7 @@ components:
           type: array
           description: Пункты, где пользователь волонтёр или организатор
           items: {$ref: '#/components/schemas/Membership'}
-      required: [id, phone, role]
+      required: [id, role]
     Membership:
       type: object
       properties:
@@ -1459,19 +1603,21 @@ components:
       type: object
       properties:
         id: {type: integer}
-        phone: {type: string}
+        phone: {type: string, nullable: true}
+        vk_id: {type: string, nullable: true}
         first_name: {type: string}
         city: {type: string}
         role:
           type: string
           enum: [user, volunteer, organizer, admin]
         is_admin: {type: boolean}
+        points_balance: {type: integer}
         memberships:
           type: array
           items: {$ref: '#/components/schemas/Membership'}
         date_joined: {type: string, format: date-time}
         is_active: {type: boolean}
-      required: [id, phone, first_name, role, is_admin, memberships]
+      required: [id, first_name, role, is_admin, memberships]
     AdminUserUpdate:
       type: object
       properties:
@@ -1710,7 +1856,7 @@ components:
         amount: {type: integer, description: '«+» начислили, «−» списали', example: 40}
         reason:
           type: string
-          enum: [intake, issue, exchange]
+          enum: [intake, issue, exchange, admin]
         created_at: {type: string, format: date-time}
       required: [amount, reason]
     PointsInfo:
@@ -1849,7 +1995,7 @@ components:
       type: object
       properties:
         id: {type: integer}
-        kind: {type: string, enum: [moderation, exchange, complaint, point]}
+        kind: {type: string, enum: [moderation, exchange, complaint, point, points, role]}
         text: {type: string}
         is_read: {type: boolean}
         created_at: {type: string, format: date-time}
@@ -1924,3 +2070,49 @@ components:
         status: {type: string, enum: [ok, warning, error]}
         detail: {type: string}
       required: [key, name, status, detail]
+    VkLogin:
+      type: object
+      properties:
+        access_token: {type: string, description: Access token VK ID}
+      required: [access_token]
+    FavoriteState:
+      type: object
+      properties:
+        listing_id: {type: integer}
+        is_favorite: {type: boolean}
+        likes: {type: integer, description: Сколько всего участников отметили объявление}
+      required: [listing_id, is_favorite, likes]
+    AdminPointsGrant:
+      type: object
+      properties:
+        amount: {type: integer, description: Сколько баллов начислить; отрицательное — списать}
+        comment: {type: string, description: Причина — увидит участник}
+      required: [amount]
+    RoleRequestCreate:
+      type: object
+      properties:
+        point_id: {type: integer}
+        role: {type: string, enum: [volunteer, organizer]}
+        message: {type: string, description: Пара слов о себе}
+      required: [point_id, role]
+    RoleRequest:
+      type: object
+      properties:
+        id: {type: integer}
+        user_id: {type: integer}
+        user_name: {type: string}
+        point_id: {type: integer}
+        point_name: {type: string}
+        role: {type: string, enum: [volunteer, organizer]}
+        message: {type: string}
+        status: {type: string, enum: [pending, approved, rejected]}
+        comment: {type: string}
+        created_at: {type: string, format: date-time}
+        decided_at: {type: string, format: date-time, nullable: true}
+      required: [id, user_id, point_id, role, status]
+    RoleRequestDecision:
+      type: object
+      properties:
+        decision: {type: string, enum: [approve, reject]}
+        comment: {type: string}
+      required: [decision]

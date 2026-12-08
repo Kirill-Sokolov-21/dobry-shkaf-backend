@@ -150,3 +150,22 @@ class ListingPhoto(models.Model):
 
     def __str__(self):
         return self.url
+
+
+class Favorite(models.Model):
+    """Лайк (избранное): участник отметил объявление сердечком."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="favorites", verbose_name="участник"
+    )
+    listing = models.ForeignKey(Listing, on_delete=models.CASCADE, related_name="favorites", verbose_name="объявление")
+    created_at = models.DateTimeField("когда", auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        verbose_name = "избранное"
+        verbose_name_plural = "избранное"
+        constraints = [models.UniqueConstraint(fields=["user", "listing"], name="one_favorite_per_listing")]
+
+    def __str__(self):
+        return f"{self.user} → {self.listing}"

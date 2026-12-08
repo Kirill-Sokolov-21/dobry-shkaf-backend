@@ -10,6 +10,8 @@ class Notification(models.Model):
         EXCHANGE = "exchange", "обмен"
         COMPLAINT = "complaint", "жалоба"
         POINT = "point", "работа пункта"
+        POINTS = "points", "эко-баллы"
+        ROLE = "role", "заявка на роль"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications", verbose_name="кому"

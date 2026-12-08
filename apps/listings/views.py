@@ -2,7 +2,7 @@ from django.conf import settings
 from django.db import transaction
 from django.db.models import Q
 from drf_spectacular.utils import OpenApiParameter, extend_schema
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.generics import GenericAPIView
 from rest_framework.parsers import MultiPartParser
@@ -14,7 +14,7 @@ from apps.core.exceptions import Conflict
 from apps.core.schema import with_errors
 from apps.exchanges.services import cancel_open_exchanges
 
-from .models import Category, Listing
+from .models import Category, Favorite, Listing
 from .serializers import (
     CategorySerializer,
     ListingCreateSerializer,
@@ -241,3 +241,69 @@ class ListingDetailView(_ReadPublicWriteAuthenticated):
             listing.status = Listing.Status.ARCHIVED
             listing.save(update_fields=["status", "updated_at"])
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+# --- Избранное (лайки) -------------------------------------------------------
+
+
+class FavoriteStateSerializer(serializers.Serializer):
+    listing_id = serializers.IntegerField()
+    is_favorite = serializers.BooleanField()
+    likes = serializers.IntegerField(help_text="Сколько всего участников отметили объявление")
+
+
+def _favorite_state(user, listing):
+    return {
+        "listing_id": listing.pk,
+        "is_favorite": Favorite.objects.filter(user=user, listing=listing).exists(),
+        "likes": Favorite.objects.filter(listing=listing).count(),
+    }
+
+
+class FavoriteView(APIView):
+    @extend_schema(
+        operation_id="putListingsListingidFavorite",
+        tags=[TAG],
+        summary="Добавить в избранное (лайк)",
+        request=None,
+        responses=with_errors({200: FavoriteStateSerializer}, 401, 404),
+    )
+    def put(self, request, listingId):
+        listing = get_visible_listing(request.user, listingId)
+        Favorite.objects.get_or_create(user=request.user, listing=listing)
+        return Response(_favorite_state(request.user, listing))
+
+    @extend_schema(
+        operation_id="deleteListingsListingidFavorite",
+        tags=[TAG],
+        summary="Убрать из избранного",
+        responses=with_errors({200: FavoriteStateSerializer}, 401, 404),
+    )
+    def delete(self, request, listingId):
+        listing = get_visible_listing(request.user, listingId)
+        Favorite.objects.filter(user=request.user, listing=listing).delete()
+        return Response(_favorite_state(request.user, listing))
+
+
+class MyFavoritesView(GenericAPIView):
+    serializer_class = ListingSerializer
+
+    @extend_schema(
+        operation_id="getMeFavorites",
+        tags=["Профиль"],
+        summary="Избранные объявления",
+        description="Объявления, которые я отметил сердечком (только опубликованные и отданные). Сначала новые лайки.",
+        parameters=[
+            OpenApiParameter("page", int, description="Номер страницы"),
+            OpenApiParameter("page_size", int, description="Записей на странице (до 100)"),
+        ],
+        responses=with_errors({200: ListingSerializer(many=True)}, 401),
+    )
+    def get(self, request):
+        listings = (
+            _listings()
+            .filter(favorites__user=request.user, status__in=Listing.PUBLIC_STATUSES)
+            .order_by("-favorites__created_at")
+        )
+        page = self.paginate_queryset(listings)
+        return self.get_paginated_response(ListingSerializer(page, many=True).data)

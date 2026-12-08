@@ -8,4 +8,6 @@ urlpatterns = [
     path("listings", views.ListingListCreateView.as_view(), name="listings"),
     path("me/listings", views.MyListingsView.as_view(), name="me-listings"),
     path("listings/<int:listingId>", views.ListingDetailView.as_view(), name="listing-detail"),
+    path("listings/<int:listingId>/favorite", views.FavoriteView.as_view(), name="listing-favorite"),
+    path("me/favorites", views.MyFavoritesView.as_view(), name="me-favorites"),
 ]

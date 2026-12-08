@@ -5,4 +5,4 @@
 
 **Стек:** Python, Django, Django REST Framework, PostgreSQL + PostGIS, Redis, Django Channels, django-guardian, Docker.
 
-Контракт API — [docs/openapi.yaml](docs/openapi.yaml), задание — [docs/BACKEND_BRIEF.md](docs/BACKEND_BRIEF.md).
+Контракт API — [docs/openapi.yaml](docs/openapi.yaml), модель данных — [docs/DATA_MODEL.md](docs/DATA_MODEL.md), задание — [docs/BACKEND_BRIEF.md](docs/BACKEND_BRIEF.md).

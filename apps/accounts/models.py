@@ -29,7 +29,11 @@ class User(AbstractBaseUser, PermissionsMixin):
     конкретного пункта (приложение roles), а не поле пользователя.
     """
 
-    phone = models.CharField("телефон", max_length=12, unique=True, validators=[phone_validator])
+    phone = models.CharField(
+        "телефон", max_length=12, unique=True, null=True, blank=True, validators=[phone_validator]
+    )
+    vk_id = models.CharField("VK ID", max_length=32, unique=True, null=True, blank=True)
+    avatar_url = models.URLField("аватар", blank=True)
     email = models.EmailField("почта", unique=True, null=True, blank=True)
     email_confirmed = models.BooleanField("почта подтверждена", default=False)
     first_name = models.CharField("имя", max_length=150)
@@ -50,4 +54,4 @@ class User(AbstractBaseUser, PermissionsMixin):
         verbose_name_plural = "пользователи"
 
     def __str__(self):
-        return f"{self.first_name} ({self.phone})"
+        return f"{self.first_name} ({self.phone or f'VK {self.vk_id}'})"

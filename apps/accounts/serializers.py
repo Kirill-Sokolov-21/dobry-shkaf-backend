@@ -27,6 +27,8 @@ class UserSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "phone",
+            "vk_id",
+            "avatar_url",
             "email",
             "email_confirmed",
             "first_name",
@@ -96,7 +98,19 @@ class AdminUserSerializer(UserSerializer):
     is_admin = serializers.BooleanField(source="is_staff", read_only=True)
 
     class Meta(UserSerializer.Meta):
-        fields = ["id", "phone", "first_name", "city", "role", "is_admin", "memberships", "date_joined", "is_active"]
+        fields = [
+            "id",
+            "phone",
+            "vk_id",
+            "first_name",
+            "city",
+            "role",
+            "is_admin",
+            "points_balance",
+            "memberships",
+            "date_joined",
+            "is_active",
+        ]
         read_only_fields = fields
 
 

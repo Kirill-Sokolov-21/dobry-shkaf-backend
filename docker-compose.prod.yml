@@ -51,6 +51,7 @@ services:
       DATABASE_URL: postgis://${POSTGRES_USER:-dobry_shkaf}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-dobry_shkaf}
       REDIS_URL: redis://redis:6379/0
       EMAIL_BACKEND: ${EMAIL_BACKEND:-django.core.mail.backends.console.EmailBackend}
+      VK_APP_ID: ${VK_APP_ID:-}
     volumes:
       - static:/app/staticfiles
       - media:/app/media
@@ -66,6 +67,7 @@ services:
       args:
         VITE_API_URL: /api/v1
         VITE_YANDEX_MAPS_API_KEY: ${YANDEX_MAPS_API_KEY:-}
+        VITE_VKID_APP_ID: ${VK_APP_ID:-}
     restart: unless-stopped
 
   caddy:
