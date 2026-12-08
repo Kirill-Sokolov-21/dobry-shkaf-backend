@@ -29,3 +29,12 @@ class ListingAdmin(admin.ModelAdmin):
     search_fields = ("title", "description", "city", "owner__phone")
     raw_id_fields = ("owner",)
     inlines = [ListingPhotoInline]
+
+
+from .models import Favorite  # noqa: E402
+
+
+@admin.register(Favorite)
+class FavoriteAdmin(admin.ModelAdmin):
+    list_display = ("id", "user", "listing", "created_at")
+    raw_id_fields = ("user", "listing")

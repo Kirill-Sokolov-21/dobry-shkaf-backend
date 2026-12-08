@@ -16,6 +16,7 @@ class PointsEntry(models.Model):
         INTAKE = "intake", "приём вещей в пункте"
         ISSUE = "issue", "выдача в пункте"
         EXCHANGE = "exchange", "обмен"
+        ADMIN = "admin", "начисление администратором"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="points_entries", verbose_name="участник"

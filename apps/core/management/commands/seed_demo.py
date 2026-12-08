@@ -15,7 +15,7 @@ from django.utils import timezone
 
 from apps.listings.models import Category, Listing
 from apps.points.models import Point, PointSchedule
-from apps.roles.models import PointMembership
+from apps.roles.models import PointMembership, RoleRequest
 from apps.shifts.models import Shift, ShiftSignup
 
 DEMO_PASSWORD = "dobry-shkaf-demo"
@@ -121,6 +121,14 @@ class Command(BaseCommand):
         PointMembership.objects.get_or_create(
             user=users["+79000000003"], point=points[0], defaults={"role": PointMembership.Role.VOLUNTEER}
         )
+        # Пример заявки на роль: Анна хочет стать волонтёром во втором пункте
+        if len(points) > 1:
+            RoleRequest.objects.get_or_create(
+                user=users["+79000000004"],
+                point=points[1],
+                status=RoleRequest.Status.PENDING,
+                defaults={"role": PointMembership.Role.VOLUNTEER, "message": "Свободна по выходным, хочу помогать"},
+            )
 
         # Смены в «Добром пункте» на неделю вперёд: утро и вечер по будням
         today = timezone.localdate()

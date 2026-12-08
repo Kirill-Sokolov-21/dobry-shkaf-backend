@@ -34,3 +34,46 @@ class PointMembership(models.Model):
 
     def __str__(self):
         return f"{self.user} — {self.get_role_display()} в «{self.point}»"
+
+
+class RoleRequest(models.Model):
+    """Заявка участника стать волонтёром или организатором пункта. Решает администратор."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "на рассмотрении"
+        APPROVED = "approved", "одобрена"
+        REJECTED = "rejected", "отклонена"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="role_requests", verbose_name="участник"
+    )
+    point = models.ForeignKey(
+        "points.Point", on_delete=models.CASCADE, related_name="role_requests", verbose_name="пункт"
+    )
+    role = models.CharField("роль", max_length=10, choices=PointMembership.Role.choices)
+    message = models.TextField("о себе", max_length=1000, blank=True)
+    status = models.CharField("статус", max_length=10, choices=Status.choices, default=Status.PENDING)
+    comment = models.CharField("ответ администратора", max_length=1000, blank=True)
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="кто решил",
+    )
+    created_at = models.DateTimeField("подана", auto_now_add=True)
+    decided_at = models.DateTimeField("решена", null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        verbose_name = "заявка на роль"
+        verbose_name_plural = "заявки на роль"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "point"], condition=models.Q(status="pending"), name="one_pending_role_request"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.user} → {self.get_role_display()} в «{self.point}»"

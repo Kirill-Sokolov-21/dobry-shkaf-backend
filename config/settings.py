@@ -120,6 +120,8 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # --- Redis: кэш и слой каналов ----------------------------------------------
 
+VK_APP_ID = env("VK_APP_ID", default="")
+
 REDIS_URL = env("REDIS_URL", default="redis://localhost:6379/0")
 
 CACHES = {
