@@ -18,6 +18,7 @@ class Point(models.Model):
     address = models.CharField("адрес", max_length=300)
     description = models.TextField("описание", blank=True)
     phone = models.CharField("телефон", max_length=30, blank=True)
+    email = models.EmailField("почта", blank=True)
     location = gis_models.PointField("координаты", geography=True, srid=4326)
     work_hours = models.CharField("часы работы (текстом)", max_length=200, blank=True)
     has_ramp = models.BooleanField("есть пандус", default=False)
@@ -85,3 +86,22 @@ class PointSchedule(models.Model):
 
     def __str__(self):
         return f"{self.get_weekday_display()} {self.opens:%H:%M}–{self.closes:%H:%M}"
+
+
+class PointFavorite(models.Model):
+    """Пункт в избранном у участника."""
+
+    user = models.ForeignKey(
+        "accounts.User", on_delete=models.CASCADE, related_name="favorite_points", verbose_name="участник"
+    )
+    point = models.ForeignKey(Point, on_delete=models.CASCADE, related_name="favorites", verbose_name="пункт")
+    created_at = models.DateTimeField("когда", auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        verbose_name = "избранный пункт"
+        verbose_name_plural = "избранные пункты"
+        constraints = [models.UniqueConstraint(fields=["user", "point"], name="one_favorite_per_point")]
+
+    def __str__(self):
+        return f"{self.user} → {self.point}"

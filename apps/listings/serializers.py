@@ -5,6 +5,8 @@ from django.core.files.storage import default_storage
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.points.models import Point
+
 from .models import Category, Listing
 
 PHOTOS_DIR = "listings/"
@@ -30,6 +32,7 @@ class ListingSerializer(serializers.ModelSerializer):
     subcategory_id = serializers.IntegerField(read_only=True, allow_null=True)
     subcategory = serializers.SlugRelatedField(slug_field="name", read_only=True, allow_null=True)
     owner_id = serializers.IntegerField(read_only=True)
+    collection_point_id = serializers.IntegerField(read_only=True, allow_null=True)
     owner_name = serializers.CharField(source="owner.first_name", read_only=True)
     photos = serializers.SerializerMethodField()
     rejection_reason = serializers.CharField(
@@ -55,7 +58,9 @@ class ListingSerializer(serializers.ModelSerializer):
             "status",
             "owner_id",
             "owner_name",
+            "collection_point_id",
             "created_at",
+            "updated_at",
             "rejection_reason",
         ]
         read_only_fields = fields
@@ -103,9 +108,19 @@ class ListingCreateSerializer(serializers.ModelSerializer):
         help_text="Ссылки из ответа POST /uploads",
     )
     status = serializers.ChoiceField(
-        choices=[Listing.Status.DRAFT, Listing.Status.PENDING],
+        choices=[Listing.Status.DRAFT, Listing.Status.PENDING, Listing.Status.COMPLETED],
         required=False,
-        help_text="draft — черновик, pending — отправить на проверку",
+        help_text=(
+            "draft — черновик (или скрыть опубликованное), pending — отправить на проверку, "
+            "completed — вещь отдана (только для опубликованного)"
+        ),
+    )
+    collection_point_id = serializers.PrimaryKeyRelatedField(
+        source="collection_point",
+        queryset=Point.objects.filter(is_active=True),
+        required=False,
+        allow_null=True,
+        help_text="Пункт, где удобно передать вещь",
     )
 
     class Meta:
@@ -122,6 +137,7 @@ class ListingCreateSerializer(serializers.ModelSerializer):
             "price_points",
             "photos",
             "status",
+            "collection_point_id",
         ]
 
     def validate_photos(self, urls):
@@ -134,6 +150,15 @@ class ListingCreateSerializer(serializers.ModelSerializer):
 
         def current(field):
             return attrs[field] if field in attrs else getattr(instance, field, None)
+
+        # Черновик можно сохранить недописанным; на проверку — только с названием
+        final_status = attrs.get("status") or (
+            Listing.Status.DRAFT if instance is None or instance.status == Listing.Status.DRAFT else Listing.Status.PENDING
+        )
+        if "status" not in attrs and instance is None:
+            final_status = Listing.Status.PENDING
+        if final_status == Listing.Status.PENDING and not (current("title") or "").strip():
+            raise serializers.ValidationError({"title": ["Укажите название"]})
 
         category, subcategory = current("category"), current("subcategory")
         if "category" in attrs and "subcategory" not in attrs and subcategory and subcategory.parent_id != (

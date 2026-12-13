@@ -2,7 +2,7 @@ from django.contrib.gis.db.models.functions import Distance
 from django.contrib.gis.geos import Point as GeoPoint
 from django.contrib.gis.measure import D
 from django.utils import timezone
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -11,7 +11,7 @@ from rest_framework.views import APIView
 
 from apps.core.schema import with_errors
 
-from .models import Point
+from .models import Point, PointFavorite
 from .serializers import PointQuerySerializer, PointSerializer, PointWriteSerializer
 from .services import is_open
 
@@ -142,3 +142,44 @@ class PointDetailView(_PublicRead):
         if not updated:
             raise NotFound("Пункт не найден")
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+# --- Избранные пункты ----------------------------------------------------------
+
+
+class PointFavoriteView(APIView):
+    @extend_schema(
+        operation_id="putPointsPointidFavorite",
+        tags=["Пункты"],
+        summary="Добавить пункт в избранное",
+        request=None,
+        responses=with_errors({204: None}, 401, 404),
+    )
+    def put(self, request, pointId):
+        point = Point.objects.filter(pk=pointId, is_active=True).first()
+        if point is None:
+            raise NotFound("Пункт не найден")
+        PointFavorite.objects.get_or_create(user=request.user, point=point)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @extend_schema(
+        operation_id="deletePointsPointidFavorite",
+        tags=["Пункты"],
+        summary="Убрать пункт из избранного",
+        responses=with_errors({204: None}, 401),
+    )
+    def delete(self, request, pointId):
+        PointFavorite.objects.filter(user=request.user, point_id=pointId).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class MyFavoritePointsView(APIView):
+    @extend_schema(
+        operation_id="getMeFavoritePoints",
+        tags=["Профиль"],
+        summary="ID избранных пунктов",
+        responses=with_errors({200: OpenApiResponse(response={"type": "array", "items": {"type": "integer"}}, description="ID пунктов")}, 401),
+    )
+    def get(self, request):
+        ids = PointFavorite.objects.filter(user=request.user, point__is_active=True).values_list("point_id", flat=True)
+        return Response(list(ids))

@@ -32,6 +32,9 @@ class UserSerializer(serializers.ModelSerializer):
             "email",
             "email_confirmed",
             "first_name",
+            "last_name",
+            "birth_date",
+            "gender",
             "city",
             "address",
             "role",
@@ -73,6 +76,34 @@ class RegisterSerializer(serializers.Serializer):
         except DjangoValidationError as exc:
             raise serializers.ValidationError({"password": list(exc.messages)}) from exc
         return attrs
+
+
+class MeUpdateSerializer(serializers.ModelSerializer):
+    """Изменение своего профиля («Мои данные»). Почта меняется отдельно: PUT /me/email."""
+
+    phone = serializers.CharField(
+        max_length=12, required=False, allow_null=True, allow_blank=True, help_text="+7XXXXXXXXXX"
+    )
+
+    class Meta:
+        model = User
+        fields = ["first_name", "last_name", "birth_date", "gender", "phone", "city", "address"]
+        extra_kwargs = {"first_name": {"required": False, "allow_blank": False}}
+
+    def validate_phone(self, value):
+        value = (value or "").strip() or None
+        if value is None and self.instance and not self.instance.vk_id:
+            raise serializers.ValidationError("Телефон нужен для входа — удалить его нельзя")
+        if value is not None:
+            phone_validator(value)
+        return value
+
+    def validate_birth_date(self, value):
+        from django.utils import timezone
+
+        if value and value > timezone.localdate():
+            raise serializers.ValidationError("Дата рождения не может быть в будущем")
+        return value
 
 
 class LoginSerializer(serializers.Serializer):

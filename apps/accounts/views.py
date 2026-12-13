@@ -23,6 +23,7 @@ from .serializers import (
     EmailSetSerializer,
     LoginSerializer,
     InfoMessageSerializer,
+    MeUpdateSerializer,
     PublicUserSerializer,
     AdminUserSerializer,
     AdminUserUpdateSerializer,
@@ -105,6 +106,27 @@ class MeView(APIView):
         responses=with_errors({200: UserSerializer}, 401),
     )
     def get(self, request):
+        return Response(UserSerializer(request.user).data)
+
+    @extend_schema(
+        operation_id="patchMe",
+        tags=["Профиль"],
+        summary="Изменить мои данные",
+        description="Имя, фамилия, дата рождения, пол, телефон, город, адрес. Занятый телефон — 409.",
+        request=MeUpdateSerializer,
+        responses=with_errors({200: UserSerializer}, 400, 401, 409),
+    )
+    def patch(self, request):
+        serializer = MeUpdateSerializer(request.user, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        phone = serializer.validated_data.get("phone")
+        if phone and User.objects.filter(phone=phone).exclude(pk=request.user.pk).exists():
+            raise Conflict(PHONE_TAKEN)
+        try:
+            with transaction.atomic():
+                serializer.save()
+        except IntegrityError:
+            raise Conflict(PHONE_TAKEN) from None
         return Response(UserSerializer(request.user).data)
 
 

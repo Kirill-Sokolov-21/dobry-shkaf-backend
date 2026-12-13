@@ -80,7 +80,7 @@ class Listing(models.Model):
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="listings", verbose_name="владелец"
     )
-    title = models.CharField("название", max_length=200)
+    title = models.CharField("название", max_length=200, blank=True)
     description = models.TextField("описание", blank=True)
     category = models.ForeignKey(
         Category,
@@ -103,6 +103,14 @@ class Listing(models.Model):
     size = models.CharField("размер", max_length=50, blank=True)
     condition = models.CharField("состояние", max_length=12, choices=Condition.choices, blank=True)
     city = models.CharField("город", max_length=100, blank=True)
+    collection_point = models.ForeignKey(
+        "points.Point",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="listings",
+        verbose_name="пункт для передачи",
+    )
     deal_type = models.CharField("тип сделки", max_length=10, choices=DealType.choices)
     price_points = models.PositiveIntegerField("цена в баллах", null=True, blank=True)
     status = models.CharField(

@@ -25,3 +25,12 @@ class PointAdmin(GISModelAdmin):
     filter_horizontal = ("accepted_categories",)
     inlines = [PointScheduleInline, PointMembershipInline]
     gis_widget_kwargs = {"attrs": {"default_lon": 37.6173, "default_lat": 55.7558, "default_zoom": 10}}
+
+
+from .models import PointFavorite  # noqa: E402
+
+
+@admin.register(PointFavorite)
+class PointFavoriteAdmin(admin.ModelAdmin):
+    list_display = ("id", "user", "point", "created_at")
+    raw_id_fields = ("user", "point")

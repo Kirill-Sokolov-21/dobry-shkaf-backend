@@ -113,6 +113,20 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
+    patch:
+      tags: [Профиль]
+      summary: Изменить мои данные
+      operationId: patchMe
+      x-access: [участник]
+      description: Имя, фамилия, дата рождения, пол, телефон, город, адрес. Почта меняется через PUT /me/email. Занятый телефон — 409.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/MeUpdate'}}}
+      responses:
+        '200':
+          description: Профиль сохранён
+          content: {application/json: {schema: {$ref: '#/components/schemas/User'}}}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
   /me/email:
     put:
       tags: [Профиль]
@@ -237,6 +251,42 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
+  /points/{pointId}/favorite:
+    put:
+      tags: [Пункты]
+      summary: Добавить пункт в избранное
+      operationId: putPointsPointidFavorite
+      x-access: [участник]
+      parameters:
+      - {name: pointId, in: path, required: true, description: ID пункта, schema: {type: integer}}
+      responses:
+        '204': {description: Пункт в избранном}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+    delete:
+      tags: [Пункты]
+      summary: Убрать пункт из избранного
+      operationId: deletePointsPointidFavorite
+      x-access: [участник]
+      parameters:
+      - {name: pointId, in: path, required: true, description: ID пункта, schema: {type: integer}}
+      responses:
+        '204': {description: Пункт убран из избранного}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /me/favorite-points:
+    get:
+      tags: [Профиль]
+      summary: ID избранных пунктов
+      operationId: getMeFavoritePoints
+      x-access: [участник]
+      responses:
+        '200':
+          description: ID пунктов
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {type: integer}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
   /points/{pointId}:
     patch:
       tags: [Пункты на карте]
@@ -1579,6 +1629,9 @@ components:
         email: {type: string, format: email, nullable: true, description: Необязательная почта, подключается в профиле}
         email_confirmed: {type: boolean, description: Почта подтверждена}
         first_name: {type: string}
+        last_name: {type: string}
+        birth_date: {type: string, format: date, nullable: true}
+        gender: {type: string, enum: ['', female, male]}
         city: {type: string}
         address: {type: string}
         role:
@@ -1631,6 +1684,7 @@ components:
         address: {type: string}
         description: {type: string}
         phone: {type: string}
+        email: {type: string, description: Почта пункта (может быть пустой)}
         latitude: {type: number}
         longitude: {type: number}
         work_hours: {type: string}
@@ -1709,6 +1763,7 @@ components:
         address: {type: string}
         description: {type: string}
         phone: {type: string}
+        email: {type: string, description: Почта пункта (может быть пустой)}
         latitude: {type: number}
         longitude: {type: number}
         work_hours: {type: string, example: 'Пн–Пт 10:00–19:00'}
@@ -1777,7 +1832,9 @@ components:
           enum: [draft, pending, active, completed, rejected, blocked, archived]
         owner_id: {type: integer}
         owner_name: {type: string}
+        collection_point_id: {type: integer, nullable: true, description: Пункт, где удобно передать вещь}
         created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
         rejection_reason: {type: string, description: Причина отказа или блокировки (только если есть)}
       required: [id, title, deal_type, status, owner_id, created_at]
     ListingCreate:
@@ -1803,9 +1860,10 @@ components:
           items: {type: string, format: uri}
         status:
           type: string
-          description: draft — черновик, pending — отправить на проверку
-          enum: [draft, pending]
-      required: [title, deal_type]
+          description: 'draft — черновик (или скрыть опубликованное), pending — отправить на проверку (или опубликовать снова отданное), completed — вещь отдана (только для опубликованного, без других полей)'
+          enum: [draft, pending, completed]
+        collection_point_id: {type: integer, nullable: true, description: Пункт, где удобно передать вещь}
+      description: Черновик можно сохранить без названия; на проверку — только с названием.
     Exchange:
       type: object
       properties:
@@ -2116,3 +2174,13 @@ components:
         decision: {type: string, enum: [approve, reject]}
         comment: {type: string}
       required: [decision]
+    MeUpdate:
+      type: object
+      properties:
+        first_name: {type: string}
+        last_name: {type: string}
+        birth_date: {type: string, format: date, nullable: true}
+        gender: {type: string, enum: ['', female, male]}
+        phone: {type: string, nullable: true, description: '+7XXXXXXXXXX; удалить можно только тем, кто входит через VK'}
+        city: {type: string}
+        address: {type: string}

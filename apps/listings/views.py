@@ -207,6 +207,28 @@ class ListingDetailView(_ReadPublicWriteAuthenticated):
         responses=with_errors({200: ListingSerializer}, 400, 401, 403, 404, 409),
     )
     def patch(self, request, listingId):
+        wanted = request.data.get("status") if isinstance(request.data, dict) else None
+        listing = get_visible_listing(request.user, listingId)
+        if listing.owner_id != request.user.pk:
+            raise PermissionDenied("Изменять объявление может только владелец")
+
+        # «Опубликовать снова» отданную вещь: объявление снова уходит на проверку
+        if listing.status == Listing.Status.COMPLETED and wanted == Listing.Status.PENDING and len(request.data) == 1:
+            listing.status = Listing.Status.PENDING
+            listing.rejection_reason = ""
+            listing.save(update_fields=["status", "rejection_reason", "updated_at"])
+            return Response(ListingSerializer(_listings().get(pk=listing.pk)).data)
+
+        # «Завершить»: владелец отдал вещь сам — объявление уходит из каталога
+        if wanted == Listing.Status.COMPLETED:
+            if listing.status != Listing.Status.ACTIVE or len(request.data) != 1:
+                raise Conflict("Завершить можно только опубликованное объявление")
+            with transaction.atomic():
+                cancel_open_exchanges(listing)
+                listing.status = Listing.Status.COMPLETED
+                listing.save(update_fields=["status", "updated_at"])
+            return Response(ListingSerializer(_listings().get(pk=listing.pk)).data)
+
         listing = _own_editable(request.user, listingId)
         serializer = ListingCreateSerializer(listing, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)

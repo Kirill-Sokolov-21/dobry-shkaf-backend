@@ -37,6 +37,11 @@ class User(AbstractBaseUser, PermissionsMixin):
     email = models.EmailField("почта", unique=True, null=True, blank=True)
     email_confirmed = models.BooleanField("почта подтверждена", default=False)
     first_name = models.CharField("имя", max_length=150)
+    last_name = models.CharField("фамилия", max_length=150, blank=True)
+    birth_date = models.DateField("дата рождения", null=True, blank=True)
+    gender = models.CharField(
+        "пол", max_length=6, blank=True, choices=[("female", "женский"), ("male", "мужской")]
+    )
     city = models.CharField("город", max_length=150, blank=True)
     address = models.CharField("адрес", max_length=255, blank=True)
     personal_data_agreed_at = models.DateTimeField("согласие на обработку ПДн", null=True, blank=True)
