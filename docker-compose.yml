@@ -27,6 +27,7 @@ services:
 
   web:
     build: .
+    image: dobry-shkaf-web
     command: sh -c "python manage.py migrate --noinput && python manage.py runserver 0.0.0.0:8000"
     environment:
       DJANGO_DEBUG: ${DJANGO_DEBUG:-1}
@@ -45,6 +46,21 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+
+  scheduler:
+    image: dobry-shkaf-web
+    pull_policy: never
+    command: >
+      sh -c "while true; do sleep 600;
+             python manage.py send_promotion_reminders || true; done"
+    environment:
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-1}
+      DATABASE_URL: postgis://${POSTGRES_USER:-dobry_shkaf}:${POSTGRES_PASSWORD:-dobry_shkaf}@db:5432/${POSTGRES_DB:-dobry_shkaf}
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - .:/app
+    depends_on:
+      - web
 
 volumes:
   pgdata:

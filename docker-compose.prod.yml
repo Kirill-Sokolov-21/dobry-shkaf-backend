@@ -34,6 +34,7 @@ services:
 
   web:
     build: .
+    image: dobry-shkaf-web
     restart: unless-stopped
     command: >
       sh -c "python manage.py migrate --noinput &&
@@ -60,6 +61,23 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+
+  # Напоминания об акциях подписчикам
+  scheduler:
+    image: dobry-shkaf-web
+    pull_policy: never
+    restart: unless-stopped
+    command: >
+      sh -c "while true; do sleep 600;
+             python manage.py send_promotion_reminders || true; done"
+    environment:
+      DJANGO_DEBUG: "0"
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
+      DJANGO_ALLOWED_HOSTS: ${DOMAIN}
+      DATABASE_URL: postgis://${POSTGRES_USER:-dobry_shkaf}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-dobry_shkaf}
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      - web
 
   frontend:
     build:

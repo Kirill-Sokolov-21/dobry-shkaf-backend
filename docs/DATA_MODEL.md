@@ -40,8 +40,16 @@
 - **chat_teammessage** — чат команды пункта: `point_id`, `sender_id`, `text`.
 - **moderation_moderationdecision** — решения по объявлениям: `listing_id`, `admin_id`, `decision`, `reason`.
 - **moderation_complaint** — жалобы: `author_id`, `listing_id`, `text`, `status`, `resolution`, `resolved_by_id`, `resolved_at`.
-- **notifications_notification** — уведомления: `user_id`, `kind`, `text`, `is_read`.
+- **notifications_notification** — уведомления: `user_id`, `kind`, `text`, `url` (раздел сайта), `is_read`.
+- **notifications_listingsubscription** — подписки на новые объявления: `user_id`, `category_id`, `deal_type`, `size`, `city` (пустое поле — «любое»).
+- **notifications_listingalert**, **notifications_promotionreminder** — отметки «уже сообщили», чтобы не писать дважды.
+- **reviews_review** — отзывы после завершённого обмена: `exchange_id`, `author_id`, `target_id`, `rating` (1–5), `text`, `is_hidden`; один от каждой стороны. Рейтинг = среднее по не скрытым отзывам.
+
+### Информационный модуль
+- **content_article** — статьи: `title`, `category` (`guide`, `prepare`, `care`, `eco`), `summary`, `body`, `is_published`, `author_id`.
+- **content_promotion** — акции: `title`, `description`, `point_id`, `place`, `starts_at`, `ends_at`, `is_published`.
 
 ### Баллы и экоэффект
 - **bonus_pointsentry** — журнал эко-баллов: `user_id`, `amount` (+/−), `reason` (`intake`, `issue`, `exchange`, `admin`), `event_key` (уникален для пользователя — повтор не начислит дважды). Баланс = сумма `amount`.
+- **eco_userachievement** — полученные достижения: `user_id`, `code`, `earned_at`. Список и условия — в `apps/eco/achievements.py`.
 - **eco_ecoevent** / **eco_ecoshare** — экоэффект события (кг, CO₂, вода, деньги) и участники, которым он засчитан.

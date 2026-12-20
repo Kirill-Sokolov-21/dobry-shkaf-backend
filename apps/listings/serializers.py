@@ -34,6 +34,8 @@ class ListingSerializer(serializers.ModelSerializer):
     owner_id = serializers.IntegerField(read_only=True)
     collection_point_id = serializers.IntegerField(read_only=True, allow_null=True)
     owner_name = serializers.CharField(source="owner.first_name", read_only=True)
+    owner_rating = serializers.SerializerMethodField()
+    owner_reviews_count = serializers.SerializerMethodField()
     photos = serializers.SerializerMethodField()
     rejection_reason = serializers.CharField(
         read_only=True, help_text="Причина отказа или блокировки (только если есть)"
@@ -58,12 +60,22 @@ class ListingSerializer(serializers.ModelSerializer):
             "status",
             "owner_id",
             "owner_name",
+            "owner_rating",
+            "owner_reviews_count",
             "collection_point_id",
             "created_at",
             "updated_at",
             "rejection_reason",
         ]
         read_only_fields = fields
+
+    def get_owner_rating(self, listing) -> float | None:
+        """Средняя оценка владельца; считается в запросе каталога (views._listings)."""
+        value = getattr(listing, "owner_rating_avg", None)
+        return round(value, 1) if value is not None else None
+
+    def get_owner_reviews_count(self, listing) -> int:
+        return getattr(listing, "owner_reviews_total", None) or 0
 
     @extend_schema_field(serializers.ListField(child=serializers.URLField()))
     def get_photos(self, listing):

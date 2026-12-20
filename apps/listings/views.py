@@ -1,6 +1,6 @@
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Avg, Count, OuterRef, Q, Subquery
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers, status
 from rest_framework.exceptions import NotFound, PermissionDenied
@@ -12,7 +12,9 @@ from rest_framework.views import APIView
 
 from apps.core.exceptions import Conflict
 from apps.core.schema import with_errors
+from apps.eco.achievements import check_achievements
 from apps.exchanges.services import cancel_open_exchanges
+from apps.reviews.models import Review
 
 from .models import Category, Favorite, Listing
 from .serializers import (
@@ -31,7 +33,15 @@ SELECT = ("owner", "category", "subcategory")
 
 
 def _listings():
-    return Listing.objects.select_related(*SELECT).prefetch_related(*RELATED)
+    visible = Review.objects.filter(target=OuterRef("owner"), is_hidden=False).order_by().values("target")
+    return (
+        Listing.objects.select_related(*SELECT)
+        .prefetch_related(*RELATED)
+        .annotate(
+            owner_rating_avg=Subquery(visible.annotate(value=Avg("rating")).values("value")),
+            owner_reviews_total=Subquery(visible.annotate(value=Count("id")).values("value")),
+        )
+    )
 
 
 def _public_or_own(user):
@@ -293,6 +303,7 @@ class FavoriteView(APIView):
     def put(self, request, listingId):
         listing = get_visible_listing(request.user, listingId)
         Favorite.objects.get_or_create(user=request.user, listing=listing)
+        check_achievements(request.user)
         return Response(_favorite_state(request.user, listing))
 
     @extend_schema(

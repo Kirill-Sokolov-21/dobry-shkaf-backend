@@ -98,7 +98,12 @@ def test_anna_moves_to_second_level(anna, boris):
 
     record_event("exchange:1", "exchange", [EcoItem(Decimal("0.6"))], [anna, boris])
     body = assert_contract(client_for(anna).get("/api/v1/me/eco"), "/me/eco", "get")
-    assert body == {"textile_kg": 5.0, "co2_kg": 25.0, "water_l": 8000.0, "level": 2}
+    history = body.pop("history")
+    assert [event["mass_kg"] for event in history] == [0.6, 4.4]
+    assert body == {
+        "textile_kg": 5.0, "co2_kg": 25.0, "water_l": 8000.0, "level": 2,
+        "reuse_kg": 5.0, "level_from_kg": 5.0, "next_level_kg": 20.0,
+    }
 
 
 def test_recycled_mass_does_not_raise_level(anna):
@@ -117,4 +122,7 @@ def test_eco_event_is_recorded_once(anna):
 
 def test_empty_eco(anna):
     body = assert_contract(client_for(anna).get("/api/v1/me/eco"), "/me/eco", "get")
-    assert body == {"textile_kg": 0, "co2_kg": 0, "water_l": 0, "level": 1}
+    assert body == {
+        "textile_kg": 0, "co2_kg": 0, "water_l": 0, "level": 1,
+        "reuse_kg": 0, "level_from_kg": 0, "next_level_kg": 5, "history": [],
+    }

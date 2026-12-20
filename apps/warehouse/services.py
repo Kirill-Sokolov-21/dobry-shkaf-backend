@@ -4,6 +4,7 @@ from django.db import transaction
 
 from apps.bonus.models import PointsEntry
 from apps.bonus.services import add_entry
+from apps.eco.achievements import check_achievements
 from apps.eco.models import EcoEvent
 from apps.eco.services import EcoItem, record_event
 
@@ -43,4 +44,5 @@ def create_intake(point, member, volunteer, items) -> Intake:
         [EcoItem(item["weight_kg"], reuse=not item.get("for_recycling", False)) for item in items],
         [member],
     )
+    check_achievements(member)
     return intake

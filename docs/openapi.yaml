@@ -31,6 +31,7 @@ tags:
 - {name: Чат}
 - {name: Работа пункта}
 - {name: Администратор}
+- {name: Информация}
 security:
 - bearerAuth: []
 paths:
@@ -1585,6 +1586,247 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
+  /articles:
+    get:
+      tags: [Информация]
+      summary: Статьи
+      operationId: getArticles
+      x-access: [гость]
+      security: []
+      parameters:
+      - {name: category, in: query, description: 'Рубрика: guide, prepare, care или eco', schema: {type: string}}
+      - {name: q, in: query, description: 'Поиск по заголовку и краткому описанию', schema: {type: string}}
+      - {name: page, in: query, description: 'Номер страницы', schema: {type: integer, default: 1}}
+      - {name: page_size, in: query, description: 'Записей на странице', schema: {type: integer, default: 20}}
+      responses:
+        '200': {description: Готово, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/ArticleShort'}}}}}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /articles/{articleId}:
+    get:
+      tags: [Информация]
+      summary: Статья целиком
+      operationId: getArticlesArticleid
+      x-access: [гость]
+      security: []
+      parameters:
+      - {name: articleId, in: path, required: true, description: 'ID статьи', schema: {type: integer}}
+      responses:
+        '200': {description: Готово, content: {application/json: {schema: {$ref: '#/components/schemas/Article'}}}}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /promotions:
+    get:
+      tags: [Информация]
+      summary: Ближайшие акции
+      operationId: getPromotions
+      x-access: [гость]
+      security: []
+      description: 'Идут сейчас или ещё не начались. Сначала ближайшие.'
+      parameters:
+      - {name: page, in: query, description: 'Номер страницы', schema: {type: integer, default: 1}}
+      - {name: page_size, in: query, description: 'Записей на странице', schema: {type: integer, default: 20}}
+      responses:
+        '200': {description: Готово, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Promotion'}}}}}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /me/achievements:
+    get:
+      tags: [Профиль]
+      summary: Мои достижения
+      operationId: getMeAchievements
+      x-access: [участник]
+      description: 'Все значки с прогрессом. Выполненные условия засчитываются сразу при запросе.'
+      responses:
+        '200': {description: Готово, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Achievement'}}}}}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /me/subscriptions:
+    get:
+      tags: [Профиль]
+      summary: Мои подписки на объявления
+      operationId: getMeSubscriptions
+      x-access: [участник]
+      responses:
+        '200': {description: Готово, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Subscription'}}}}}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+    post:
+      tags: [Профиль]
+      summary: Подписаться на новые объявления
+      operationId: postMeSubscriptions
+      x-access: [участник]
+      description: 'Когда модератор одобрит подходящее объявление, придёт уведомление. Пустые поля — «любое». Не больше 20 подписок, одинаковые нельзя (409).'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/SubscriptionCreate'}}}
+      responses:
+        '201': {description: Готово, content: {application/json: {schema: {$ref: '#/components/schemas/Subscription'}}}}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /me/subscriptions/{subscriptionId}:
+    delete:
+      tags: [Профиль]
+      summary: Отписаться
+      operationId: deleteMeSubscriptionsSubscriptionid
+      x-access: [участник]
+      parameters:
+      - {name: subscriptionId, in: path, required: true, description: 'ID подписки', schema: {type: integer}}
+      responses:
+        '204': {description: Готово}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /me/reviews:
+    get:
+      tags: [Обмены]
+      summary: Отзывы, которые я написал
+      operationId: getMeReviews
+      x-access: [участник]
+      responses:
+        '200': {description: Готово, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Review'}}}}}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /users/{userId}/reviews:
+    get:
+      tags: [Обмены]
+      summary: Рейтинг и отзывы об участнике
+      operationId: getUsersUseridReviews
+      x-access: [гость]
+      security: []
+      description: 'Открыто для всех. Из личных данных — только имя и аватар. Последние 50 отзывов.'
+      parameters:
+      - {name: userId, in: path, required: true, description: 'ID участника', schema: {type: integer}}
+      responses:
+        '200': {description: Готово, content: {application/json: {schema: {$ref: '#/components/schemas/UserReviews'}}}}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /exchanges/{exchangeId}/review:
+    post:
+      tags: [Обмены]
+      summary: Оставить отзыв о второй стороне обмена
+      operationId: postExchangesExchangeidReview
+      x-access: [участник]
+      description: 'Только участник завершённого обмена и только один раз (иначе 409).'
+      parameters:
+      - {name: exchangeId, in: path, required: true, description: 'ID обмена', schema: {type: integer}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ReviewCreate'}}}
+      responses:
+        '201': {description: Готово, content: {application/json: {schema: {$ref: '#/components/schemas/Review'}}}}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /admin/articles:
+    get:
+      tags: [Администратор]
+      summary: Все статьи, включая черновики
+      operationId: getAdminArticles
+      x-access: [администратор]
+      parameters:
+      - {name: page, in: query, description: 'Номер страницы', schema: {type: integer, default: 1}}
+      - {name: page_size, in: query, description: 'Записей на странице', schema: {type: integer, default: 20}}
+      responses:
+        '200': {description: Готово, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Article'}}}}}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+    post:
+      tags: [Администратор]
+      summary: Создать статью
+      operationId: postAdminArticles
+      x-access: [администратор]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ArticleWrite'}}}
+      responses:
+        '201': {description: Готово, content: {application/json: {schema: {$ref: '#/components/schemas/Article'}}}}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /admin/articles/{articleId}:
+    patch:
+      tags: [Администратор]
+      summary: Изменить статью
+      operationId: patchAdminArticlesArticleid
+      x-access: [администратор]
+      parameters:
+      - {name: articleId, in: path, required: true, description: 'ID статьи', schema: {type: integer}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ArticleWrite'}}}
+      responses:
+        '200': {description: Готово, content: {application/json: {schema: {$ref: '#/components/schemas/Article'}}}}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+    delete:
+      tags: [Администратор]
+      summary: Удалить статью
+      operationId: deleteAdminArticlesArticleid
+      x-access: [администратор]
+      parameters:
+      - {name: articleId, in: path, required: true, description: 'ID статьи', schema: {type: integer}}
+      responses:
+        '204': {description: Готово}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /admin/promotions:
+    get:
+      tags: [Администратор]
+      summary: Все акции, включая прошедшие
+      operationId: getAdminPromotions
+      x-access: [администратор]
+      parameters:
+      - {name: page, in: query, description: 'Номер страницы', schema: {type: integer, default: 1}}
+      - {name: page_size, in: query, description: 'Записей на странице', schema: {type: integer, default: 20}}
+      responses:
+        '200': {description: Готово, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Promotion'}}}}}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+    post:
+      tags: [Администратор]
+      summary: Создать акцию
+      operationId: postAdminPromotions
+      x-access: [администратор]
+      description: 'Если акция начнётся в ближайшие сутки, подписчики сразу получат напоминание.'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PromotionWrite'}}}
+      responses:
+        '201': {description: Готово, content: {application/json: {schema: {$ref: '#/components/schemas/Promotion'}}}}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /admin/promotions/{promotionId}:
+    patch:
+      tags: [Администратор]
+      summary: Изменить акцию
+      operationId: patchAdminPromotionsPromotionid
+      x-access: [администратор]
+      parameters:
+      - {name: promotionId, in: path, required: true, description: 'ID акции', schema: {type: integer}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PromotionWrite'}}}
+      responses:
+        '200': {description: Готово, content: {application/json: {schema: {$ref: '#/components/schemas/Promotion'}}}}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+    delete:
+      tags: [Администратор]
+      summary: Удалить акцию
+      operationId: deleteAdminPromotionsPromotionid
+      x-access: [администратор]
+      parameters:
+      - {name: promotionId, in: path, required: true, description: 'ID акции', schema: {type: integer}}
+      responses:
+        '204': {description: Готово}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /admin/reviews:
+    get:
+      tags: [Администратор]
+      summary: Все отзывы
+      operationId: getAdminReviews
+      x-access: [администратор]
+      parameters:
+      - {name: page, in: query, description: 'Номер страницы', schema: {type: integer, default: 1}}
+      - {name: page_size, in: query, description: 'Записей на странице', schema: {type: integer, default: 20}}
+      responses:
+        '200': {description: Готово, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Review'}}}}}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /admin/reviews/{reviewId}:
+    patch:
+      tags: [Администратор]
+      summary: Скрыть или вернуть отзыв
+      operationId: patchAdminReviewsReviewid
+      x-access: [администратор]
+      parameters:
+      - {name: reviewId, in: path, required: true, description: 'ID отзыва', schema: {type: integer}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ReviewVisibility'}}}
+      responses:
+        '200': {description: Готово, content: {application/json: {schema: {$ref: '#/components/schemas/Review'}}}}
+        default: {description: Ошибка (400, 401, 403, 404 или 409), content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer}
@@ -1638,6 +1880,7 @@ components:
           type: string
           enum: [user, volunteer, organizer, admin]
         points_balance: {type: integer, description: Эко-баллы}
+        promo_reminders: {type: boolean, description: Напоминать о ближайших акциях}
         memberships:
           type: array
           description: Пункты, где пользователь волонтёр или организатор
@@ -1832,6 +2075,8 @@ components:
           enum: [draft, pending, active, completed, rejected, blocked, archived]
         owner_id: {type: integer}
         owner_name: {type: string}
+        owner_rating: {type: number, nullable: true, description: Средняя оценка владельца; null — отзывов нет}
+        owner_reviews_count: {type: integer}
         collection_point_id: {type: integer, nullable: true, description: Пункт, где удобно передать вещь}
         created_at: {type: string, format: date-time}
         updated_at: {type: string, format: date-time}
@@ -1932,6 +2177,13 @@ components:
         co2_kg: {type: number, description: 'Меньше выбросов CO₂, кг'}
         water_l: {type: number, description: 'Сэкономлено воды, л'}
         level: {type: integer, description: Уровень эко-хранителя}
+        reuse_kg: {type: number, description: 'Вторая жизнь, кг: по ней считается уровень'}
+        level_from_kg: {type: number, description: С какой массы начался текущий уровень}
+        next_level_kg: {type: number, nullable: true, description: Масса для следующего уровня; null — уровень последний}
+        history:
+          type: array
+          description: Последние 20 событий
+          items: {$ref: '#/components/schemas/EcoHistoryItem'}
       required: [textile_kg, co2_kg, water_l, level]
     IntakeCreate:
       type: object
@@ -2053,7 +2305,8 @@ components:
       type: object
       properties:
         id: {type: integer}
-        kind: {type: string, enum: [moderation, exchange, complaint, point, points, role]}
+        kind: {type: string, enum: [moderation, exchange, complaint, point, points, role, listing, promotion, review, achievement]}
+        url: {type: string, description: Куда ведёт уведомление на сайте (может быть пустым)}
         text: {type: string}
         is_read: {type: boolean}
         created_at: {type: string, format: date-time}
@@ -2181,6 +2434,138 @@ components:
         last_name: {type: string}
         birth_date: {type: string, format: date, nullable: true}
         gender: {type: string, enum: ['', female, male]}
+        promo_reminders: {type: boolean, description: Напоминать о ближайших акциях}
         phone: {type: string, nullable: true, description: '+7XXXXXXXXXX; удалить можно только тем, кто входит через VK'}
         city: {type: string}
         address: {type: string}
+    EcoHistoryItem:
+      type: object
+      properties:
+        kind: {type: string, enum: [exchange, intake]}
+        mass_kg: {type: number}
+        co2_kg: {type: number}
+        water_l: {type: number}
+        created_at: {type: string, format: date-time}
+      required: [kind, mass_kg, created_at]
+    Achievement:
+      type: object
+      properties:
+        code: {type: string}
+        title: {type: string}
+        description: {type: string}
+        goal: {type: integer}
+        progress: {type: integer}
+        earned_at: {type: string, format: date-time, nullable: true}
+      required: [code, title, description, goal, progress, earned_at]
+    ArticleShort:
+      type: object
+      properties:
+        id: {type: integer}
+        title: {type: string}
+        category: {type: string, enum: [guide, prepare, care, eco]}
+        category_name: {type: string}
+        summary: {type: string}
+        is_published: {type: boolean}
+        created_at: {type: string, format: date-time}
+      required: [id, title, category, summary]
+    Article:
+      type: object
+      properties:
+        id: {type: integer}
+        title: {type: string}
+        category: {type: string, enum: [guide, prepare, care, eco]}
+        category_name: {type: string}
+        summary: {type: string}
+        is_published: {type: boolean}
+        created_at: {type: string, format: date-time}
+        body: {type: string, description: 'Абзацы через пустую строку, «## » — подзаголовок, «- » — пункт списка. Без HTML.'}
+        updated_at: {type: string, format: date-time}
+      required: [id, title, category, summary, body]
+    ArticleWrite:
+      type: object
+      properties:
+        title: {type: string}
+        category: {type: string, enum: [guide, prepare, care, eco]}
+        summary: {type: string}
+        body: {type: string}
+        is_published: {type: boolean}
+    Promotion:
+      type: object
+      properties:
+        id: {type: integer}
+        title: {type: string}
+        description: {type: string}
+        point_id: {type: integer, nullable: true}
+        point_name: {type: string}
+        place: {type: string, description: Адрес пункта или место из акции}
+        starts_at: {type: string, format: date-time}
+        ends_at: {type: string, format: date-time}
+        is_published: {type: boolean}
+      required: [id, title, description, starts_at, ends_at]
+    PromotionWrite:
+      type: object
+      properties:
+        title: {type: string}
+        description: {type: string}
+        point_id: {type: integer, nullable: true}
+        place: {type: string, description: 'Место, если акция не в пункте'}
+        starts_at: {type: string, format: date-time}
+        ends_at: {type: string, format: date-time}
+        is_published: {type: boolean}
+    SubscriptionCreate:
+      type: object
+      properties:
+        category_id: {type: integer, nullable: true, description: null — любая категория}
+        deal_type: {type: string, enum: ['', free, points, barter]}
+        size: {type: string}
+        city: {type: string}
+    Subscription:
+      type: object
+      properties:
+        id: {type: integer}
+        category_id: {type: integer, nullable: true}
+        category_name: {type: string}
+        deal_type: {type: string, enum: ['', free, points, barter]}
+        size: {type: string}
+        city: {type: string}
+        created_at: {type: string, format: date-time}
+      required: [id, category_id, deal_type, size, city]
+    ReviewCreate:
+      type: object
+      properties:
+        rating: {type: integer, minimum: 1, maximum: 5}
+        text: {type: string}
+      required: [rating]
+    ReviewVisibility:
+      type: object
+      properties:
+        is_hidden: {type: boolean}
+      required: [is_hidden]
+    Review:
+      type: object
+      properties:
+        id: {type: integer}
+        exchange_id: {type: integer}
+        listing_title: {type: string}
+        author_id: {type: integer}
+        author_name: {type: string}
+        target_id: {type: integer}
+        target_name: {type: string}
+        rating: {type: integer, minimum: 1, maximum: 5}
+        text: {type: string}
+        is_hidden: {type: boolean}
+        created_at: {type: string, format: date-time}
+      required: [id, exchange_id, author_id, target_id, rating]
+    UserReviews:
+      type: object
+      properties:
+        user_id: {type: integer}
+        first_name: {type: string}
+        avatar_url: {type: string}
+        rating: {type: number, nullable: true, description: Средняя оценка; null — отзывов ещё нет}
+        reviews_count: {type: integer}
+        exchanges_completed: {type: integer}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Review'}
+      required: [user_id, first_name, rating, reviews_count, items]

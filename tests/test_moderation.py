@@ -53,7 +53,7 @@ def test_approve(admin_user, anna, make_listing):
     assert body["status"] == "active"
     assert client_for().get("/api/v1/listings").json()[0]["id"] == listing.pk
     assert ModerationDecision.objects.get().admin == admin_user
-    assert Notification.objects.get(user=anna).kind == "moderation"
+    assert Notification.objects.filter(user=anna, kind="moderation").count() == 1
 
 
 def test_reject_requires_reason_and_owner_sees_it(admin_user, anna, make_listing):

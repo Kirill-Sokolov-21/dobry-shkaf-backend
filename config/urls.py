@@ -19,7 +19,9 @@ api_v1 = [
     path("", include("apps.exchanges.urls")),      # /listings/{id}/exchanges, /me/exchanges, /exchanges/{id}/*
     path("", include("apps.chat.urls")),           # /chats, /chats/{id}/messages
     path("", include("apps.moderation.urls")),     # /admin/*, /listings/{id}/complaints
-    path("", include("apps.notifications.urls")),  # /me/notifications
+    path("", include("apps.notifications.urls")),  # /me/notifications, /me/subscriptions
+    path("", include("apps.content.urls")),        # /articles, /promotions
+    path("", include("apps.reviews.urls")),        # /users/{id}/reviews, /exchanges/{id}/review
 ]
 
 urlpatterns = [

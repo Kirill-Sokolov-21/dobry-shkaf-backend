@@ -16,6 +16,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied
 from apps.bonus.models import PointsEntry
 from apps.bonus.services import add_entry, get_balance
 from apps.core.exceptions import Conflict
+from apps.eco.achievements import check_achievements
 from apps.eco.models import EcoEvent
 from apps.eco.services import EcoItem, record_event
 from apps.listings.models import Listing
@@ -145,6 +146,9 @@ def confirm(exchange_id: int, user) -> Exchange:
         if exchange.confirmed_by_giver and exchange.confirmed_by_receiver:
             _complete(exchange)
         exchange.save()
+        if exchange.status == Exchange.Status.COMPLETED:
+            check_achievements(exchange.giver)
+            check_achievements(exchange.receiver)
     return exchange
 
 

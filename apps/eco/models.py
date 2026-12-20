@@ -42,3 +42,19 @@ class EcoShare(models.Model):
         verbose_name = "экоэффект участника"
         verbose_name_plural = "экоэффект участников"
         constraints = [models.UniqueConstraint(fields=["event", "user"], name="eco_share_once_per_user")]
+
+
+class UserAchievement(models.Model):
+    """Полученное достижение. Список достижений и условия — в achievements.py."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="achievements")
+    code = models.CharField("достижение", max_length=30)
+    earned_at = models.DateTimeField("когда", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "достижение участника"
+        verbose_name_plural = "достижения участников"
+        constraints = [models.UniqueConstraint(fields=["user", "code"], name="achievement_once_per_user")]
+
+    def __str__(self):
+        return f"{self.user}: {self.code}"

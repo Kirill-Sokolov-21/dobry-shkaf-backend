@@ -39,6 +39,7 @@ class UserSerializer(serializers.ModelSerializer):
             "address",
             "role",
             "points_balance",
+            "promo_reminders",
             "memberships",
         ]
         read_only_fields = fields
@@ -87,7 +88,7 @@ class MeUpdateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ["first_name", "last_name", "birth_date", "gender", "phone", "city", "address"]
+        fields = ["first_name", "last_name", "birth_date", "gender", "phone", "city", "address", "promo_reminders"]
         extra_kwargs = {"first_name": {"required": False, "allow_blank": False}}
 
     def validate_phone(self, value):

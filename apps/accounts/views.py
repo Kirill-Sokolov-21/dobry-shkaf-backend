@@ -15,6 +15,8 @@ from rest_framework.views import APIView
 
 from apps.core.exceptions import Conflict
 from apps.core.schema import with_errors
+from apps.eco.achievements import check_achievements
+from apps.notifications.subscriptions import send_promotion_reminders
 
 from . import emails
 from .models import User
@@ -127,6 +129,9 @@ class MeView(APIView):
                 serializer.save()
         except IntegrityError:
             raise Conflict(PHONE_TAKEN) from None
+        if serializer.validated_data.get("promo_reminders"):
+            send_promotion_reminders(request.user)  # акция может начаться уже сегодня
+        check_achievements(request.user)
         return Response(UserSerializer(request.user).data)
 
 

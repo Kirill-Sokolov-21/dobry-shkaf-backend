@@ -2,10 +2,12 @@ from django.db import transaction
 from rest_framework.exceptions import NotFound
 
 from apps.core.exceptions import Conflict
+from apps.eco.achievements import check_achievements
 from apps.exchanges.services import cancel_open_exchanges
 from apps.listings.models import Listing
 from apps.notifications.models import Notification
 from apps.notifications.services import notify
+from apps.notifications.subscriptions import notify_subscribers
 
 from .models import ModerationDecision
 
@@ -37,4 +39,7 @@ def decide(listing_id: int, admin, decision: str, reason: str = "") -> Listing:
     listing.save(update_fields=["status", "rejection_reason", "updated_at"])
     ModerationDecision.objects.create(listing=listing, admin=admin, decision=decision, reason=reason)
     notify(listing.owner, Notification.Kind.MODERATION, text)
+    if decision == Decision.APPROVE:
+        notify_subscribers(listing)
+        check_achievements(listing.owner)
     return listing

@@ -72,6 +72,9 @@ LOCAL_APPS = [
     "apps.eco",
     # модерация
     "apps.moderation",
+    # статьи и акции, отзывы и рейтинг
+    "apps.content",
+    "apps.reviews",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS

@@ -45,6 +45,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     city = models.CharField("город", max_length=150, blank=True)
     address = models.CharField("адрес", max_length=255, blank=True)
     personal_data_agreed_at = models.DateTimeField("согласие на обработку ПДн", null=True, blank=True)
+    promo_reminders = models.BooleanField("напоминать об акциях", default=False)
     is_active = models.BooleanField("активен", default=True)
     is_staff = models.BooleanField("администратор", default=False)
     date_joined = models.DateTimeField("дата регистрации", default=timezone.now)
